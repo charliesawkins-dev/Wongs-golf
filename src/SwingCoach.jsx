@@ -20,7 +20,9 @@ function measure(landmarks, handedness="Right-handed") {
   // Normalize left-handed swings into the same analysis orientation as right-handed swings.
   const normalized=handedness==="Left-handed" ? landmarks.map(p=>p?{...p,x:1-p.x}:p) : landmarks;
   const L=Object.fromEntries(Object.entries(LANDMARKS).map(([k,i])=>[k,normalized[i]]));
-  const required=[L.nose,L.leftShoulder,L.rightShoulder,L.leftWrist,L.rightWrist,L.leftHip,L.rightHip,L.leftKnee,L.rightKnee,L.leftAnkle,L.rightAnkle].every(p=>p && (p.visibility ?? 1) > 0.35);
+  // Wrists and nose are often briefly hidden during a golf swing. Keep the core
+  // posture landmarks mandatory, but allow those fast-moving points to disappear.
+  const required=[L.leftShoulder,L.rightShoulder,L.leftHip,L.rightHip,L.leftKnee,L.rightKnee,L.leftAnkle,L.rightAnkle].every(p=>p && (p.visibility ?? 1) > 0.20);
   if(!required) return null;
   const shoulders=midpoint(L.leftShoulder,L.rightShoulder);
   const hips=midpoint(L.leftHip,L.rightHip);
@@ -29,13 +31,18 @@ function measure(landmarks, handedness="Right-handed") {
   const spineLean=Math.atan2(Math.abs(shoulders.x-hips.x),Math.abs(hips.y-shoulders.y))*180/Math.PI;
   const shoulderLine=Math.atan2(L.rightShoulder.y-L.leftShoulder.y,L.rightShoulder.x-L.leftShoulder.x)*180/Math.PI;
   const hipLine=Math.atan2(L.rightHip.y-L.leftHip.y,L.rightHip.x-L.leftHip.x)*180/Math.PI;
-  const wrist=midpoint(L.leftWrist,L.rightWrist);
+  const visibleWrists=[L.leftWrist,L.rightWrist].filter(p=>p && (p.visibility ?? 1)>0.15);
+  const wrist=visibleWrists.length ? {
+    x:average(visibleWrists.map(p=>p.x)),
+    y:average(visibleWrists.map(p=>p.y))
+  } : shoulders;
   return {
     spineLean, kneeFlex:average([kneeL,kneeR].filter(Number.isFinite).map(v=>180-v)),
     shoulderTilt:shoulderLine, hipTilt:hipLine,
     shoulderHipSeparation:Math.abs(shoulderLine-hipLine),
-    headX:L.nose.x, wristX:wrist.x, wristY:wrist.y,
-    balanceX:hips.x, visibility:average(Object.values(L).map(p=>p.visibility ?? 1))
+    headX:L.nose && (L.nose.visibility ?? 1)>0.15 ? L.nose.x : shoulders.x,
+    wristX:wrist.x, wristY:wrist.y,
+    balanceX:hips.x, visibility:average([L.leftShoulder,L.rightShoulder,L.leftHip,L.rightHip,L.leftKnee,L.rightKnee,L.leftAnkle,L.rightAnkle].map(p=>p.visibility ?? 1))
   };
 }
 
@@ -101,13 +108,24 @@ export default function SwingCoach() {
         }
       }
       const duration=video.duration;
-      const step=1/10;
+      // Downscale 4K phone footage before inference: pose accuracy is retained
+      // while memory use and Safari/GPU crashes are dramatically reduced.
+      const canvas=document.createElement("canvas");
+      const scale=Math.min(1,960/video.videoWidth);
+      canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+      canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+      const ctx=canvas.getContext("2d",{willReadFrequently:false});
+      if(!ctx)throw new Error("Your browser could not prepare the video for analysis. Reload the page and try again.");
+      const step=Math.max(0.1,duration/180);
       const samples=[];
-      let previousWrist=null, maxWristSpeed=0, maxWristSpeedTime=null;
+      let previousWrist=null, maxWristSpeed=0, maxWristSpeedTime=null, lastTimestamp=-1;
       for(let t=0,index=0;t<duration;t+=step,index++){
         setProgress("Tracking body movement… "+Math.min(99,Math.round(t/duration*100))+"%");
-        await seek(video,Math.min(t,Math.max(0,duration-0.03)));
-        const result=landmarker.detectForVideo(video,Math.round(t*1000));
+        await seek(video,Math.min(t,Math.max(0,duration-0.04)));
+        ctx.drawImage(video,0,0,canvas.width,canvas.height);
+        const timestamp=Math.max(lastTimestamp+1,Math.round(t*1000));
+        lastTimestamp=timestamp;
+        const result=landmarker.detectForVideo(canvas,timestamp);
         const pose=result.landmarks?.[0];
         if(!pose)continue;
         const m=measure(pose,handedness);
@@ -167,7 +185,7 @@ export default function SwingCoach() {
     }catch(e){
       console.error("Wong's Swing Lab analysis error:",e);
       const message=e?.message||String(e);
-      setError(message.includes("fetch")||message.includes("network")?"Could not download the body-tracking model. Check your internet connection, disable content blockers for this site, and try again.":message||"Swing analysis failed. Please try again.");
+      setError(message.includes("fetch")||message.includes("network")?"Could not download the body-tracking model. Check your internet connection, disable content blockers for this site, and try again.":message||("Analysis stopped unexpectedly ("+(e?.name||"unknown error")+"). Reload Wong's Golf and try again. If it happens again, send us the browser console error."));
     }
     finally{landmarker?.close();setBusy(false);}
   }
@@ -178,7 +196,7 @@ export default function SwingCoach() {
       <h3><Video size={18}/> Upload swing video</h3><p className="muted">A ball is completely optional. Record a normal practice swing with or without a ball; the coach tracks your body movement, not ball contact.</p>
       <label className="field">Choose video<input type="file" accept="video/*" onChange={choose}/></label>
       {videoUrl&&<><video ref={videoRef} src={videoUrl} controls playsInline preload="auto" onLoadedMetadata={()=>setVideoReady(true)} onError={()=>{setVideoReady(false);setError("This video could not be opened. Try exporting it as MP4 (H.264) and selecting it again.");}} style={{width:"100%",maxHeight:420,borderRadius:12}}/><p className="muted">{videoName} · {videoReady?(videoRef.current?.videoWidth+" px wide · ready to analyse"):"Loading video…"}</p></>}
-      <p className="muted">Best results: 5–15 seconds, full body and club visible, steady phone, bright light, camera directly face-on or down-the-line. Leave space around your hands and club at the top and finish.</p>
+      <p className="muted">Best results: 5–15 seconds, full body visible, steady phone and bright light. 4K and iPhone .MOV videos are automatically downscaled for analysis. Wrists may briefly leave view; keep your shoulders, hips, knees and feet visible.</p>
     </div>
     <div className="card">
       <h3>Analysis settings</h3>
