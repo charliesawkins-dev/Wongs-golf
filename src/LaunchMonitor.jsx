@@ -58,6 +58,7 @@ export default function LaunchMonitor({ onSaveShot }) {
   const [wind, setWind] = useState("0");
   const [unit, setUnit] = useState("kmh");
   const [saved, setSaved] = useState(false);
+  const [flightReplay, setFlightReplay] = useState(0);
   const speedKmh = unit === "mph" ? Number(speed) * 1.60934 : Number(speed);
   const result = useMemo(() => simulate({ speedKmh, launchDeg: launch, spinRpm: spin, directionDeg: direction, temperature, altitude, windKmh: wind }), [speedKmh, launch, spin, direction, temperature, altitude, wind]);
   const valid = speedKmh > 20 && speedKmh < 400 && Number(launch) >= 0 && Number(launch) <= 60 && Number(spin) >= 0 && Number(spin) <= 12000;
@@ -98,12 +99,16 @@ export default function LaunchMonitor({ onSaveShot }) {
       </div>
       <div style={{marginTop:18,padding:16,borderRadius:12,background:"var(--panel, #f3f5f2)"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><strong>Flight shape</strong><span className="muted">{result.curve>0.5?"Right":result.curve< -0.5?"Left":"Straight"} · {fmt(Math.abs(result.curve))}°</span></div>
-        <svg viewBox="0 0 600 180" role="img" aria-label="Estimated golf ball flight arc" style={{width:"100%",height:"auto",marginTop:8}}>
-          <path d="M20 150 H580" stroke="currentColor" opacity=".25" strokeWidth="2" fill="none"/>
-          <path d={`M20 150 Q${Math.max(100, 300 + result.peak*2)} ${Math.max(8, 145-result.peak*3.1)} 570 150`} stroke="#16834a" strokeWidth="4" strokeLinecap="round" fill="none"/>
-          <circle cx="20" cy="150" r="5" fill="#16834a"/><circle cx="570" cy="150" r="5" fill="#16834a"/>
-          <text x="20" y="172" fontSize="11" fill="currentColor">HIT</text><text x="570" y="172" textAnchor="end" fontSize="11" fill="currentColor">LAND</text>
+        <svg viewBox="0 0 600 210" role="img" aria-label="Animated estimated golf ball flight from the hitting net to the landing point" style={{width:"100%",height:"auto",marginTop:8,overflow:"visible"}}>
+          <defs><linearGradient id="flightTrail" x1="0" x2="1"><stop offset="0%" stopColor="#70c994"/><stop offset="100%" stopColor="#16834a"/></linearGradient><filter id="ballGlow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+          <path d="M20 166 H580" stroke="currentColor" opacity=".28" strokeWidth="2" fill="none"/>
+          <path d="M20 166 Q300 12 570 166" stroke="url(#flightTrail)" opacity=".25" strokeWidth="2" strokeDasharray="5 7" fill="none"/>
+          <path d={`M20 166 Q${Math.max(100, 300 + result.peak*2)} ${Math.max(8, 160-result.peak*3.1)} 570 166`} stroke="url(#flightTrail)" strokeWidth="4" strokeLinecap="round" fill="none"/>
+          <circle cx="20" cy="166" r="7" fill="#16834a"/><circle cx="570" cy="166" r="8" fill="#16834a" opacity=".22"/><circle cx="570" cy="166" r="4" fill="#16834a"/>
+          <circle key={flightReplay} r="8" fill="#fff" stroke="#16834a" strokeWidth="3" filter="url(#ballGlow)"><animateMotion key={flightReplay} path={`M20 166 Q${Math.max(100, 300 + result.peak*2)} ${Math.max(8, 160-result.peak*3.1)} 570 166`} dur="4s" begin="0s" fill="freeze" keyTimes="0;1" calcMode="paced"/></circle>
+          <text x="20" y="190" fontSize="11" fill="currentColor">NET / HIT</text><text x="570" y="190" textAnchor="end" fontSize="11" fill="currentColor">EST. LANDING</text>
         </svg>
+        <button className="btn" type="button" style={{marginTop:8}} onClick={()=>setFlightReplay(n=>n+1)}>▶ Replay ball flight</button>
       </div>
       <p className="muted">Physics-based estimate, not a measured flight. The model approximates drag, lift, air density and rollout. Real ball, club, turf and weather behaviour can differ.</p>
       <button className="btn" onClick={()=>{onSaveShot?.({club,carry:Math.round(result.carry),distance:Math.round(result.total),shape:result.curve>1?"Fade":result.curve< -1?"Draw":"Straight",speed:Math.round(speedKmh),spin:Number(spin),date:new Date().toISOString()});setSaved(true);}}>{saved?"Shot saved ✓":"Save this shot to Shot Tracker"}</button>
