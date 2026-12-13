@@ -68,7 +68,7 @@ function App() {
   const a=document.createElement("a");a.href=url;a.download="wongs-golf-backup.json";a.click();URL.revokeObjectURL(url);
  }
 
- const nav=[["Dashboard",Home],["Simulator",Gamepad2],["Swing Studio",Activity],["Net Launch Monitor",Gauge],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
+ const nav=[["Dashboard",Home],["Simulator",Gamepad2],["Swing Studio",Activity],["Net Launch Monitor",Gauge],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Progress & Insights",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
  const Card=({title,children})=><section className="card"><h3>{title}</h3>{children}</section>;
  const Field=({label,children})=><label className="field">{label}{children}</label>;
  const Button=({children,...props})=><button className="btn" {...props}>{children}</button>;
@@ -133,11 +133,66 @@ function App() {
   <Card title="Round history">{data.rounds.map(r=><div className="list-row" key={r.id}><span>{r.course}</span><strong>{r.score} ({r.score-r.par>0?"+":""}{r.score-r.par})</strong></div>)}</Card>
  </>;
 
- else if(tab==="Statistics") page=<>
-  <h2>Performance Analytics</h2>
-  <div className="stats-grid"><div className="stat"><span>Average distance</span><strong>{avg(data.shots,"distance")}m</strong></div><div className="stat"><span>Longest shot</span><strong>{longest}m</strong></div><div className="stat"><span>Average score</span><strong>{avg(data.rounds,"score")}</strong></div><div className="stat"><span>Rounds played</span><strong>{data.rounds.length}</strong></div></div>
-  <Card title="Club performance">{CLUBS.map(c=>{const shots=data.shots.filter(s=>s.club===c);return shots.length?<p key={c}>{c}: {avg(shots,"carry")}m average carry</p>:null;})}</Card>
-  <Card title="Export data"><Button onClick={backup}><Download size={17}/> Download backup</Button></Card>
+ else if(tab==="Progress & Insights") page=<>
+  <h2>Progress &amp; Insights</h2>
+  <p className="muted">Track your trends, find the clubs that need attention and get practical ways to improve.</p>
+  {(()=>{
+   const rounds=[...data.rounds].sort((a,b)=>new Date(a.date||0)-new Date(b.date||0));
+   const shots=data.shots||[],putts=data.putts||[];
+   const swingHistory=[...(data.swingPractice?.history||[])].sort((a,b)=>new Date(a.updatedAt||0)-new Date(b.updatedAt||0));
+   const made=putts.filter(p=>p.result==="Made").length;
+   const straight=shots.filter(s=>s.shape==="Straight").length;
+   const parse=v=>{const m=String(v??"").match(/[-+]?\d*\.?\d+/);return m?Number(m[0]):null;};
+   const metrics=[{name:"Head horizontal movement",label:"Head movement",unit:"% frame",direction:"lower"},{name:"Pelvis horizontal movement",label:"Pelvis movement",unit:"% frame",direction:"lower"},{name:"Address knee flex",label:"Address knee flex",unit:"°",direction:"higher"},{name:"Address spine inclination",label:"Spine inclination",unit:"°",direction:"lower"},{name:"Spine-angle change",label:"Spine stability",unit:"°",direction:"lower"}];
+   const swingTrends=metrics.map(metric=>({...metric,values:swingHistory.map(h=>({date:h.updatedAt,value:parse(h.findings?.find(x=>x.name===metric.name)?.value)})).filter(x=>x.value!==null)}));
+   const trackedSwing=swingTrends.find(x=>x.values.length>=2);
+   const scorePoints=rounds.map(r=>({label:r.course||"Round",value:Number(r.score)-Number(r.par||72)})).filter(x=>Number.isFinite(x.value));
+   const chart=scorePoints.length>=2?scorePoints:trackedSwing?.values||[];
+   const chartTitle=scorePoints.length>=2?"Score trend · shots vs par":trackedSwing?"Swing Coach · "+trackedSwing.label:"Your improvement trend";
+   const values=chart.map(x=>x.value),low=values.length?Math.min(...values):0,high=values.length?Math.max(...values):1,range=Math.max(1,high-low);
+   const pts=chart.map((x,i)=>({x:36+i/Math.max(1,chart.length-1)*608,y:20+(high-x)/range*132}));
+   const poly=pts.map(p=>p.x+","+p.y).join(" ");
+   const clubStats=CLUBS.map(club=>{const group=shots.filter(s=>s.club===club);const shaped=group.filter(s=>s.shape);const misses=shaped.filter(s=>s.shape!=="Straight").length;const distances=group.map(s=>Number(s.carry??s.distance)).filter(n=>Number.isFinite(n)&&n>0);const spread=distances.length>=2?Math.max(...distances)-Math.min(...distances):0;return {club,count:group.length,missRate:shaped.length?misses/shaped.length:null,spread,average:distances.length?Math.round(distances.reduce((a,b)=>a+b,0)/distances.length):0,shapedCount:shaped.length};}).filter(x=>x.count>=2);
+   const clubToImprove=[...clubStats].filter(x=>x.missRate!==null).sort((a,b)=>b.missRate-a.missRate)[0]||[...clubStats].sort((a,b)=>b.spread-a.spread)[0];
+   const swingImproving=swingTrends.filter(x=>x.values.length>=2).map(x=>{const a=x.values[0].value,b=x.values[x.values.length-1].value;return {...x,delta:Number((b-a).toFixed(1)),improved:x.direction==="lower"?b<a:b>a};});
+   const insightCards=[
+    {title:"Driving",value:shots.some(s=>s.club==="Driver")?Math.round(shots.filter(s=>s.club==="Driver").reduce((n,s)=>n+Number(s.carry??s.distance??0),0)/shots.filter(s=>s.club==="Driver").length)+"m":"Not recorded",detail:shots.some(s=>s.club==="Driver")?"Average recorded driver carry/distance":"Record a few driver shots to unlock this insight.",tip:"Use a consistent pre-shot routine. Practise 5 balanced swings at 70–80% effort, focusing on a predictable start direction before chasing extra distance."},
+    {title:"Putting",value:putts.length?Math.round(made/putts.length*100)+"% made":"Not recorded",detail:putts.length?made+" made from "+putts.length+" logged putts":"Log made and missed putts in Putting Lab.",tip:"Do a short-putt gate drill for start line, then a distance ladder from 5, 8 and 10 metres for pace control."},
+    {title:"Accuracy",value:shots.length?Math.round(straight/shots.length*100)+"% straight":"Not recorded",detail:shots.length?straight+" straight shots from "+shots.length+" tracked":"Record shot shape in Shot Tracker.",tip:"Align the clubface to an intermediate target first, then set your feet. Track start direction and curve separately; this percentage is only a simple recorded-shot indicator."},
+    {title:"Swing Coach",value:swingImproving.length?swingImproving.filter(x=>x.improved).length+" improving":"Need another video",detail:swingImproving.length?swingImproving.map(x=>x.label+": "+(x.improved?"better":x.delta===0?"steady":"changed")).join(" · "):"Submit two comparable Swing Studio videos to see movement trends.",tip:"Film from the same camera angle and distance. Pick one coaching checkpoint, rehearse it slowly, then submit another video to compare the measurement."}
+   ];
+   return <>
+    <div className="stats-grid">
+     <div className="stat"><span>Rounds</span><strong>{rounds.length}</strong></div>
+     <div className="stat"><span>Shots</span><strong>{shots.length}</strong></div>
+     <div className="stat"><span>Putts</span><strong>{putts.length}</strong></div>
+     <div className="stat"><span>Swing videos</span><strong>{swingHistory.length}</strong></div>
+    </div>
+    <Card title={chartTitle}>
+     <p className="muted">{scorePoints.length>=2?"Each point is a saved round. A lower score relative to par is better.":trackedSwing?"The line tracks the same Swing Coach measurement across your saved videos. Keep camera position consistent.":"Record at least two rounds or submit two comparable swing videos to create your progress line."}</p>
+     {chart.length>=2?<div style={{width:"100%",overflowX:"auto"}}><svg viewBox="0 0 680 190" role="img" aria-label={chartTitle+" line graph"} style={{width:"100%",minWidth:300,height:"auto",display:"block"}}><line x1="36" y1="152" x2="644" y2="152" stroke="var(--border)"/><line x1="36" y1="20" x2="36" y2="152" stroke="var(--border)"/><polyline points={poly} fill="none" stroke="var(--green)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>{pts.map((p,i)=><g key={i}><circle cx={p.x} cy={p.y} r="5" fill="var(--green)"/><text x={p.x} y={p.y-10} fill="#f1f5f0" fontSize="11" textAnchor="middle">{chart[i].value}</text><text x={p.x} y="173" fill="var(--muted)" fontSize="10" textAnchor="middle">{i+1}</text></g>)}<text x="36" y="187" fill="var(--muted)" fontSize="10">Earlier</text><text x="644" y="187" fill="var(--muted)" fontSize="10" textAnchor="end">Latest</text></svg></div>:<p className="muted">Your graph will appear here after more results have been recorded.</p>}
+    </Card>
+    <div className="stats-grid">
+     {insightCards.map(card=><div className="stat" key={card.title}><span>{card.title}</span><strong style={{fontSize:22}}>{card.value}</strong><p className="muted">{card.detail}</p><p style={{fontSize:12,lineHeight:1.55}}><strong>How to improve:</strong> {card.tip}</p></div>)}
+    </div>
+    <Card title="Which club should you improve?">
+     {clubToImprove?<><div className="list-row"><strong style={{fontSize:19}}>{clubToImprove.club}</strong><strong>{clubToImprove.missRate!==null?Math.round(clubToImprove.missRate*100)+"% not straight":clubToImprove.spread+"m distance spread"}</strong></div><p className="muted">Based on {clubToImprove.count} recorded shots{clubToImprove.shapedCount?" with "+clubToImprove.shapedCount+" shot-shape entries":""}. This is a practice flag, not proof that the club is faulty.</p><p><strong>Practice idea:</strong> Hit 10 balls with {clubToImprove.club} to one wide target. Record the shape of every shot and note whether the miss starts left, right, short or long. Focus on a repeatable start line before changing your swing.</p><p className="muted">The app prioritises the highest non-straight-shot rate when shot shapes are recorded; otherwise it uses the widest recorded distance spread. More shots make this recommendation more reliable.</p></>:<p>Record at least two shots with the same club in Shot Tracker. Add the shot shape as well to let Wong’s Golf identify which club has the most off-line shots.</p>}
+     <div className="table-wrap"><table><thead><tr><th>Club</th><th>Shots</th><th>Avg carry</th><th>Off-line</th></tr></thead><tbody>{CLUBS.map(club=>{const group=shots.filter(s=>s.club===club);const shaped=group.filter(s=>s.shape);const off=shaped.filter(s=>s.shape!=="Straight").length;const distances=group.map(s=>Number(s.carry??s.distance)).filter(n=>n>0);return <tr key={club}><td>{club}</td><td>{group.length}</td><td>{distances.length?Math.round(distances.reduce((a,b)=>a+b,0)/distances.length)+"m":"—"}</td><td>{shaped.length?Math.round(off/shaped.length*100)+"%":"—"}</td></tr>;})}</tbody></table></div>
+    </Card>
+    <Card title="Swing Coach movement trends">
+     {swingImproving.length?swingImproving.map(x=><div className="list-row" key={x.name}><span><strong>{x.label}</strong><small className="muted" style={{display:"block"}}>{x.values.length} comparable videos · {x.direction==="lower"?"lower is the target direction":"higher is the target direction"}</small></span><strong>{x.improved?"Improving":x.delta===0?"Unchanged":"Needs review"} · {x.delta>0?"+":""}{x.delta}{x.unit}</strong></div>):<p className="muted">Submit another Swing Studio video using the same camera view to compare head movement, pelvis movement, setup knee flex and spine stability over time.</p>}
+     <p className="muted">These are 2D pose estimates, not a full biomechanical assessment. Camera angle, distance and visibility affect the measurements.</p>
+    </Card>
+    <Card title="Ways to improve your game">
+     <div className="list-row"><span><strong>Driving</strong><p className="muted">Practise start line and balanced tempo before adding speed.</p></span><strong>10 balls</strong></div>
+     <div className="list-row"><span><strong>Approach accuracy</strong><p className="muted">Pick a safe target zone and track left/right and short/long misses by iron.</p></span><strong>10 balls</strong></div>
+     <div className="list-row"><span><strong>Putting</strong><p className="muted">Combine short-putt gate work with a distance-control ladder.</p></span><strong>15 min</strong></div>
+     <div className="list-row"><span><strong>Scoring</strong><p className="muted">After each round, record total putts and score to par to reveal where shots are being lost.</p></span><strong>Every round</strong></div>
+     <Button onClick={()=>setTab("Practice")}>Open personalised practice plan</Button>
+    </Card>
+    <Card title="Export your progress"><Button onClick={backup}><Download size={17}/> Download backup</Button></Card>
+   </>;
+  })()}
  </>;
 
  else if(tab==="Practice") page=<>
