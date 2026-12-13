@@ -173,7 +173,7 @@ function App() {
    ];
    const swingScores=swingBenchmarks.map(m=>{const f=latestFindings.find(x=>x.name===m.name);const v=parse(f?.value);if(v===null)return {...m,value:null,score:null};let score;if(m.good==="range")score=v>=m.min&&v<=m.max?100:Math.max(0,100-Math.min(Math.abs(v-m.min),Math.abs(v-m.max))*3);else score=Math.max(0,Math.min(100,100-(Math.max(0,v-m.target)/m.target)*50));return {...m,value:v,score:Math.round(score)};}).filter(m=>m.score!==null);
    const swingLevelScore=swingScores.length?Math.round(swingScores.reduce((n,m)=>n+m.score,0)/swingScores.length):null;
-   const swingLevels=[{name:"Rookie",min:0,max:24},{name:"Beginner",min:25,max:44},{name:"Intermediate",min:45,max:64},{name:"Advanced",min:65,max:84},{name:"Pro",min:85,max:100}];
+   const swingLevels=[{name:"Rookie",min:0,max:39},{name:"Beginner",min:40,max:59},{name:"Intermediate",min:60,max:79},{name:"Advanced",min:80,max:94},{name:"Pro",min:95,max:100}];
    const swingLevel=swingLevelScore===null?null:swingLevels.slice().reverse().find(l=>swingLevelScore>=l.min)||swingLevels[0];
    const nextSwingLevel=swingLevel?swingLevels[swingLevels.indexOf(swingLevel)+1]:null;
    const levelProgress=swingLevelScore===null?0:nextSwingLevel?Math.round((swingLevelScore-swingLevel.min)/(nextSwingLevel.min-swingLevel.min)*100):100;
@@ -212,7 +212,7 @@ function App() {
        <p className="muted">{next?progress+"% of the way from "+level.name+" to "+next.name:"Top level reached"} · Latest measurement: {m.value}{m.name.includes("inclination")||m.name.includes("flex")||m.name.includes("change")?"°":"%"}.</p>
        <p className="muted"><strong>How to improve:</strong> {m.tip}</p>
       </div>;})}
-      <p className="muted">Levels: Rookie 0–24 · Beginner 25–44 · Intermediate 45–64 · Advanced 65–84 · Pro 85–100. These are coaching estimates from simplified 2D pose measurements, not official golf rankings. Putting and ball-flight performance need their own recorded results and cannot be judged from a full-swing video.</p>
+      <p className="muted">Harder level standards: Rookie 0–39 · Beginner 40–59 · Intermediate 60–79 · Advanced 80–94 · Pro 95–100. These are coaching estimates from simplified 2D pose measurements, not official golf rankings. Putting and ball-flight performance need their own recorded results and cannot be judged from a full-swing video.</p>
      </>}
     </Card>
     <Card title="Swing Coach movement trends">
