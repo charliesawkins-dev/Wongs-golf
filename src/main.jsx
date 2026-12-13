@@ -6,7 +6,7 @@ import "./style.css";
 import GolfSimulator from "./GolfSimulator.jsx";
 import SwingCoach from "./SwingCoach.jsx";
 import LaunchMonitor from "./LaunchMonitor.jsx";
-import SwingCompare from "./SwingCompare.jsx";
+import SwingStudio from "./SwingStudio.jsx";
 
 const CLUBS = ["Driver","3 Wood","5 Wood","Hybrid","4 Iron","5 Iron","6 Iron","7 Iron","8 Iron","9 Iron","Pitching Wedge","Gap Wedge","Sand Wedge","Lob Wedge","Putter"];
 
@@ -88,7 +88,7 @@ function App() {
   const a=document.createElement("a");a.href=url;a.download="wongs-golf-backup.json";a.click();URL.revokeObjectURL(url);
  }
 
- const nav=[["Dashboard",Home],["AI Caddie",MessageCircle],["Simulator",Gamepad2],["Swing Coach",Video],["Pro Swing Compare",Trophy],["Net Launch Monitor",Gauge],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
+ const nav=[["Dashboard",Home],["AI Caddie",MessageCircle],["Simulator",Gamepad2],["Swing Studio",Activity],["Net Launch Monitor",Gauge],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
  const Card=({title,children})=><section className="card"><h3>{title}</h3>{children}</section>;
  const Field=({label,children})=><label className="field">{label}{children}</label>;
  const Button=({children,...props})=><button className="btn" {...props}>{children}</button>;
@@ -122,8 +122,7 @@ function App() {
   <Card title="Recent shots">{data.shots.slice(-5).reverse().map(s=><div className="list-row" key={s.id}><span>{s.club}</span><strong>{s.distance}m</strong></div>)}{!data.shots.length&&<p>No shots recorded yet.</p>}</Card>
  </>;
 
- else if(tab==="Swing Coach") page=<SwingCoach aiUrl={AI_API_URL} playerName={data.name} goal={data.goal} shots={data.shots}/>;
- else if(tab==="Pro Swing Compare") page=<SwingCompare/>;
+ else if(tab==="Swing Studio") page=<SwingStudio aiUrl={AI_API_URL} playerName={data.name} goal={data.goal} shots={data.shots}/>;
  else if(tab==="Shot Tracker") page=<>
   <h2>Shot Tracker</h2>
   <Card title="Record a shot"><form onSubmit={addShot}>
@@ -183,10 +182,10 @@ function App() {
   <header className="topbar"><div className="logo-mark">WG</div><div className="brand"><strong>WONGS <span>GOLF</span></strong><small>PERSONAL PERFORMANCE CLUB</small></div></header>
   <div className="layout">
    <aside className="sidebar"><span className="side-label">YOUR GOLF CENTRE</span>{nav.map(([name,Icon])=><button key={name} className={tab===name?"nav-item selected":"nav-item"} onClick={()=>setTab(name)}><Icon size={18}/>{name}</button>)}</aside>
-   <main className="content">{tab!=="AI Caddie"&&tab!=="Simulator"&&tab!=="Swing Coach"&&tab!=="Pro Swing Compare"&&<div className="card ai-global"><div><h3><Sparkles size={17}/> Wong’s AI coach</h3><p>Get advice based on your saved golf data and the section you are viewing.</p></div><button className="btn" onClick={()=>askAboutPage("I am on the "+tab+" section. Help me use this feature to improve my golf. My profile and saved performance data: "+JSON.stringify({goal:data.goal,shots:data.shots.slice(-30),rounds:data.rounds.slice(-10),putts:data.putts.slice(-30),gps,weather}))}>Ask AI about this</button></div>}{page}</main>
+   <main className="content">{tab!=="AI Caddie"&&tab!=="Simulator"&&tab!=="Swing Studio"&&<div className="card ai-global"><div><h3><Sparkles size={17}/> Wong’s AI coach</h3><p>Get advice based on your saved golf data and the section you are viewing.</p></div><button className="btn" onClick={()=>askAboutPage("I am on the "+tab+" section. Help me use this feature to improve my golf. My profile and saved performance data: "+JSON.stringify({goal:data.goal,shots:data.shots.slice(-30),rounds:data.rounds.slice(-10),putts:data.putts.slice(-30),gps,weather}))}>Ask AI about this</button></div>}{page}</main>
   </div>
   {message&&<div className="toast">{message}</div>}
-  <nav className="mobile-nav">{nav.filter(([name])=>["Dashboard","AI Caddie","Simulator","Swing Coach","Shot Tracker","Golf GPS"].includes(name)).map(([name,Icon])=><button key={name} className={tab===name?"mobile-selected":""} onClick={()=>setTab(name)}><Icon size={19}/><span>{name==="Dashboard"?"Home":name==="AI Caddie"?"AI":name==="Simulator"?"Sim":name==="Swing Coach"?"Swing":name==="Shot Tracker"?"Shots":"GPS"}</span></button>)}</nav>
+  <nav className="mobile-nav">{nav.filter(([name])=>["Dashboard","AI Caddie","Simulator","Swing Coach","Shot Tracker","Golf GPS"].includes(name)).map(([name,Icon])=><button key={name} className={tab===name?"mobile-selected":""} onClick={()=>setTab(name)}><Icon size={19}/><span>{name==="Dashboard"?"Home":name==="AI Caddie"?"AI":name==="Simulator"?"Sim":name==="Swing Studio"?"Swing":name==="Shot Tracker"?"Shots":"GPS"}</span></button>)}</nav>
  </div>;
 }
 
