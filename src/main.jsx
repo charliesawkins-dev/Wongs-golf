@@ -5,6 +5,7 @@ import { Activity, ChartNoAxesCombined, CloudSun, Download, Flag, Gauge, Home, M
 import "./style.css";
 import GolfSimulator from "./GolfSimulator.jsx";
 import SwingCoach from "./SwingCoach.jsx";
+import LaunchMonitor from "./LaunchMonitor.jsx";
 
 const CLUBS = ["Driver","3 Wood","5 Wood","Hybrid","4 Iron","5 Iron","6 Iron","7 Iron","8 Iron","9 Iron","Pitching Wedge","Gap Wedge","Sand Wedge","Lob Wedge","Putter"];
 
@@ -86,7 +87,7 @@ function App() {
   const a=document.createElement("a");a.href=url;a.download="wongs-golf-backup.json";a.click();URL.revokeObjectURL(url);
  }
 
- const nav=[["Dashboard",Home],["AI Caddie",MessageCircle],["Simulator",Gamepad2],["Swing Coach",Video],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
+ const nav=[["Dashboard",Home],["AI Caddie",MessageCircle],["Simulator",Gamepad2],["Swing Coach",Video],["Net Launch Monitor",Gauge],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
  const Card=({title,children})=><section className="card"><h3>{title}</h3>{children}</section>;
  const Field=({label,children})=><label className="field">{label}{children}</label>;
  const Button=({children,...props})=><button className="btn" {...props}>{children}</button>;
@@ -94,6 +95,8 @@ function App() {
  let page;
 
  if(tab==="Simulator") page=<><GolfSimulator shots={data.shots} aiUrl={AI_API_URL}/></>;
+
+ else if(tab==="Net Launch Monitor") page=<LaunchMonitor onSaveShot={shot=>{update({shots:[...data.shots,{id:Date.now(),...shot}]});notify("Launch monitor shot saved!");}}/>;
 
  else if(tab==="AI Caddie") page=<>
   <h2>Wong’s AI Caddie</h2><p>Your golf companion for practice, strategy and improvement.</p>
