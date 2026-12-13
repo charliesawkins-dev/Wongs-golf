@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Activity, Camera, CheckCircle2, LoaderCircle, Video } from "lucide-react";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 
-const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
+const WASM_URL = `${import.meta.env.BASE_URL}mediapipe/wasm`;
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const midpoint = (a,b) => ({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
