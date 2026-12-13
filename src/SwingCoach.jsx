@@ -212,10 +212,9 @@ export default function SwingCoach() {
     }catch(e){
       console.error("Wong's Swing Lab analysis error:",e);
       const targetError=e?.target?.error||e?.currentTarget?.error||video.error;
-      const eventInfo=e && typeof e==="object" && "type" in e ? "Browser event '"+e.type+"'"+(e.target?.tagName?" on "+e.target.tagName:"") : "";
-      const message=e?.message || (targetError?.message) || eventInfo || String(e) || "No error message was provided by the browser.";
+      const message=describeFailure(e);
       const mediaError=targetError ? " Media error code: "+targetError.code+(targetError.message?" ("+targetError.message+")":"") : "";
-      const detail=(e?.name|| (eventInfo?"MediaEvent":"Error"))+": "+message+mediaError;
+      const detail=message+mediaError;
       setError("Analysis stopped during: "+currentStage+". "+detail+" Video: "+video.videoWidth+"×"+video.videoHeight+", "+Math.round(video.duration*10)/10+"s. If the preview itself will not play or seek, export a short MP4 (H.264) copy.");
     }
     finally{landmarker?.close();setBusy(false);}
