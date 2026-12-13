@@ -171,9 +171,9 @@ function App() {
     {name:"Address spine inclination",label:"Spine setup",target:35,good:"range",min:15,max:45,tip:"Practise a comfortable hip hinge and check that the camera is level and side-on."},
     {name:"Spine-angle change",label:"Posture stability",target:18,good:"lower",tip:"Make five slow rehearsals and review whether your posture changes abruptly through transition and impact."}
    ];
-   const swingScores=swingBenchmarks.map(m=>{const f=latestFindings.find(x=>x.name===m.name);const v=parse(f?.value);if(v===null)return {...m,value:null,score:null};let score;if(m.good==="range"){const centre=(m.min+m.max)/2;const halfRange=(m.max-m.min)/2;const distance=v>=m.min&&v<=m.max?Math.abs(v-centre)/halfRange:1+Math.min(Math.abs(v-m.min),Math.abs(v-m.max))/halfRange;score=distance<=0.1?95:distance<=0.25?90:distance<=0.45?82:distance<=0.7?74:distance<=1?65:Math.max(0,65-(distance-1)*45);}else{const ratio=v/m.target;score=ratio<=0.15?95:ratio<=0.35?90:ratio<=0.55?82:ratio<=0.75?74:ratio<=1?65:Math.max(0,65-(ratio-1)*50);}return {...m,value:v,score:Math.round(score)};}).filter(m=>m.score!==null);
+   const swingScores=swingBenchmarks.map(m=>{const f=latestFindings.find(x=>x.name===m.name);const v=parse(f?.value);if(v===null)return {...m,value:null,score:null};let score;if(m.good==="range"){const centre=(m.min+m.max)/2;const halfRange=(m.max-m.min)/2;const distance=v>=m.min&&v<=m.max?Math.abs(v-centre)/halfRange:1+Math.min(Math.abs(v-m.min),Math.abs(v-m.max))/halfRange;score=distance<=0.025?100:distance<=0.05?98:distance<=0.1?95:distance<=0.25?90:distance<=0.45?82:distance<=0.7?74:distance<=1?65:Math.max(0,65-(distance-1)*45);}else{const ratio=v/m.target;score=ratio<=0.05?100:ratio<=0.1?98:ratio<=0.15?95:ratio<=0.35?90:ratio<=0.55?82:ratio<=0.75?74:ratio<=1?65:Math.max(0,65-(ratio-1)*50);}return {...m,value:v,score:Math.round(score)};}).filter(m=>m.score!==null);
    const swingLevelScore=swingScores.length?Math.round(swingScores.reduce((n,m)=>n+m.score,0)/swingScores.length):null;
-   const swingLevels=[{name:"Rookie",min:0,max:39},{name:"Beginner",min:40,max:59},{name:"Intermediate",min:60,max:79},{name:"Advanced",min:80,max:94},{name:"Pro",min:95,max:100}];
+   const swingLevels=[{name:"Rookie",min:0,max:39},{name:"Beginner",min:40,max:59},{name:"Intermediate",min:60,max:79},{name:"Advanced",min:80,max:94},{name:"Pro",min:98,max:100}];
    const swingLevel=swingLevelScore===null?null:swingLevels.slice().reverse().find(l=>swingLevelScore>=l.min)||swingLevels[0];
    const nextSwingLevel=swingLevel?swingLevels[swingLevels.indexOf(swingLevel)+1]:null;
    const levelProgress=swingLevelScore===null?0:nextSwingLevel?Math.round((swingLevelScore-swingLevel.min)/(nextSwingLevel.min-swingLevel.min)*100):100;
@@ -213,7 +213,7 @@ function App() {
        <p className="muted">{next?progress+"% of the way from "+level.name+" to "+next.name:"Top level reached"} · Latest measurement: {m.value}{m.name.includes("inclination")||m.name.includes("flex")||m.name.includes("change")?"°":"%"}.</p>
        <p className="muted"><strong>How to improve:</strong> {m.tip}</p>
       </div>;})}
-      <p className="muted">Harder level standards: Rookie 0–39 · Beginner 40–59 · Intermediate 60–79 · Advanced 80–94 · Pro 95–100. These are coaching estimates from simplified 2D pose measurements, not official golf rankings. Putting and ball-flight performance need their own recorded results and cannot be judged from a full-swing video.</p>
+      <p className="muted">Harder level standards: Rookie 0–39 · Beginner 40–59 · Intermediate 60–79 · Advanced 80–97 · Pro 98–100. Pro requires near-perfect measurements across the measured skills. These are coaching estimates from simplified 2D pose measurements, not official golf rankings. Putting and ball-flight performance need their own recorded results and cannot be judged from a full-swing video.</p>
      </>}
     </Card>
     <Card title="Swing Coach movement trends">
