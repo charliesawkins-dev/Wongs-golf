@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { Activity, ChartNoAxesCombined, CloudSun, Download, Flag, Gauge, Home, MapPin, Settings, Target, Trophy, Video, CircleDot, MessageCircle, Gamepad2, Sparkles } from "lucide-react";
 import "./style.css";
 import GolfSimulator from "./GolfSimulator.jsx";
+import SwingCoach from "./SwingCoach.jsx";
 
 const CLUBS = ["Driver","3 Wood","5 Wood","Hybrid","4 Iron","5 Iron","6 Iron","7 Iron","8 Iron","9 Iron","Pitching Wedge","Gap Wedge","Sand Wedge","Lob Wedge","Putter"];
 
@@ -117,17 +118,7 @@ function App() {
   <Card title="Recent shots">{data.shots.slice(-5).reverse().map(s=><div className="list-row" key={s.id}><span>{s.club}</span><strong>{s.distance}m</strong></div>)}{!data.shots.length&&<p>No shots recorded yet.</p>}</Card>
  </>;
 
- else if(tab==="Swing Coach") page=<>
-  <h2>Swing Coach</h2><p>Review your swing video and record coaching notes.</p>
-  <Card title="Upload swing video">
-   <Field label="Choose your video"><input type="file" accept="video/*" onChange={e=>{if(video)URL.revokeObjectURL(video);const f=e.target.files?.[0];if(f)setVideo(URL.createObjectURL(f));}}/></Field>
-   {video&&<video src={video} controls playsInline style={{width:"100%",maxHeight:400}}/>}
-   <p className="muted">Film face-on and down-the-line. Use good lighting and a steady camera.</p>
-  </Card>
-  <Card title="Swing checkpoints">{["Setup and posture","Shoulder rotation","Backswing width","Swing plane","Transition and tempo","Impact position","Follow-through and balance"].map((x,i)=><div className="check-row" key={x}>{i+1}. {x}</div>)}</Card>
-  <Card title="Practice drills"><p>• Slow-motion half swings for balance.</p><p>• Pause at the top to improve transition.</p><p>• Hold your finish for three seconds.</p></Card>
- </>;
-
+ else if(tab==="Swing Coach") page=<SwingCoach aiUrl={AI_API_URL} playerName={data.name} goal={data.goal} shots={data.shots}/>;
  else if(tab==="Shot Tracker") page=<>
   <h2>Shot Tracker</h2>
   <Card title="Record a shot"><form onSubmit={addShot}>
