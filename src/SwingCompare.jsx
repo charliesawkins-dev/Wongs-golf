@@ -69,7 +69,7 @@ const rows=[
  ["Pelvis movement","pelvis","% frame","Horizontal movement range"],
  ["Wrist travel","wristY","% frame","Vertical movement range"]
 ];
-export default function SwingCompare(){
+export default function SwingCompare({onReport}){
  const ref=useRef(null),mine=useRef(null),urls=useRef([]);
  const [refFile,setRefFile]=useState(null),[myFile,setMyFile]=useState(null);
  const [hand,setHand]=useState("Right-handed"),[view,setView]=useState("Down-the-line");
@@ -97,7 +97,7 @@ export default function SwingCompare(){
    // Reuse one IMAGE-mode graph for both clips to avoid resetting MediaPipe's
    // internal graph timestamp between separate landmarker instances.
    const you=await scan(mv,model,hand==="Left-handed",p=>setProgress("Analysing your swing… "+p+"%"));
-   setReport({pro,you});
+   const nextReport={pro,you};\n    setReport(nextReport);\n    onReport?.({ ...nextReport, practicePlan:coachingPlan(nextReport) });
   }catch(e){setError(e?.message||"Comparison failed. Please try another video.");}
   finally{model?.close();setBusy(false);setProgress("");}
  }
