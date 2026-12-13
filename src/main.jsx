@@ -68,7 +68,7 @@ function App() {
   const a=document.createElement("a");a.href=url;a.download="wongs-golf-backup.json";a.click();URL.revokeObjectURL(url);
  }
 
- const nav=[["Dashboard",Home],["Simulator",Gamepad2],["Swing Studio",Activity],["Net Launch Monitor",Gauge],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Progress & Insights",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
+ const nav=[["Dashboard",Home],["Simulator",Gamepad2],["Swing Studio",Activity],["Net Launch Monitor",Gauge],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Improvement",Target],["Practice",Activity],["Profile",Settings]];
  const Card=({title,children})=><section className="card"><h3>{title}</h3>{children}</section>;
  const Field=({label,children})=><label className="field">{label}{children}</label>;
  const Button=({children,...props})=><button className="btn" {...props}>{children}</button>;
@@ -133,7 +133,14 @@ function App() {
   <Card title="Round history">{data.rounds.map(r=><div className="list-row" key={r.id}><span>{r.course}</span><strong>{r.score} ({r.score-r.par>0?"+":""}{r.score-r.par})</strong></div>)}</Card>
  </>;
 
- else if(tab==="Progress & Insights") page=<>
+ else if(tab==="Statistics") page=<>
+  <h2>Performance Analytics</h2>
+  <div className="stats-grid"><div className="stat"><span>Average distance</span><strong>{avg(data.shots,"distance")}m</strong></div><div className="stat"><span>Longest shot</span><strong>{longest}m</strong></div><div className="stat"><span>Average score</span><strong>{avg(data.rounds,"score")}</strong></div><div className="stat"><span>Rounds played</span><strong>{data.rounds.length}</strong></div></div>
+  <Card title="Club performance">{CLUBS.map(c=>{const shots=data.shots.filter(s=>s.club===c);return shots.length?<p key={c}>{c}: {avg(shots,"carry")}m average carry</p>:null;})}</Card>
+  <Card title="Export data"><Button onClick={backup}><Download size={17}/> Download backup</Button></Card>
+ </>;
+
+ else if(tab==="Improvement") page=<>
   <h2>Progress &amp; Insights</h2>
   <p className="muted">Track your trends, find the clubs that need attention and get practical ways to improve.</p>
   {(()=>{
