@@ -42,7 +42,7 @@ function App() {
   setAiMessages(next);setAiInput("");setAiLoading(true);
   if(!AI_API_URL){setAiMessages([...next,{role:"assistant",content:"I’m ready to help! The AI connection still needs to be switched on. The website code is in place, but the secure AI service must be deployed and its URL added as VITE_AI_API_URL. Your API key should only be stored as a server secret, never in this website."}]);setAiLoading(false);return;}
   try{
-   const response=await fetch(AI_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:next.slice(-12)})});
+   const response=await fetch(AI_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:next.slice(-12),context:{name:data.name,goal:data.goal,shots:data.shots.slice(-20),rounds:data.rounds.slice(-8),putts:data.putts.slice(-20)}})});
    const result=await response.json();
    if(!response.ok)throw new Error(result.error||"The AI service could not respond.");
    setAiMessages([...next,{role:"assistant",content:result.reply||"Sorry, I couldn’t form a reply. Try asking another way."}]);
