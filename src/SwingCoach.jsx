@@ -44,6 +44,7 @@ export default function SwingCoach() {
   const urlRef=useRef("");
   const [videoUrl,setVideoUrl]=useState("");
   const [videoName,setVideoName]=useState("");
+  const [videoReady,setVideoReady]=useState(false);
   const [view,setView]=useState("Down-the-line");
   const [handedness,setHandedness]=useState("Right-handed");
   const [swingType,setSwingType]=useState("Driver");
@@ -57,35 +58,50 @@ export default function SwingCoach() {
     const file=e.target.files?.[0]; if(!file)return;
     if(!file.type.startsWith("video/")){setError("Choose a video file.");return;}
     if(urlRef.current)URL.revokeObjectURL(urlRef.current);
-    const url=URL.createObjectURL(file);urlRef.current=url;setVideoUrl(url);setVideoName(file.name);setReport(null);setError("");
+    const url=URL.createObjectURL(file);urlRef.current=url;setVideoUrl(url);setVideoName(file.name);setVideoReady(false);setReport(null);setError("");
   }
   function seek(video,time){
-    if(Math.abs(video.currentTime-time)<0.015)return Promise.resolve();
     return new Promise((resolve,reject)=>{
-      const done=()=>{clean();resolve();}, fail=()=>{clean();reject(new Error("The video could not be decoded."));};
-      const timer=setTimeout(()=>{clean();reject(new Error("Video decoding timed out. Try a shorter MP4 clip."));},5000);
+      if(Math.abs(video.currentTime-time)<0.025 && video.readyState>=2){resolve();return;}
+      const done=()=>{clean();resolve();}, fail=()=>{clean();reject(new Error("This video format could not be decoded by your browser."));};
+      const timer=setTimeout(()=>{clean();reject(new Error("The video is taking too long to seek. Try exporting it as MP4 (H.264) and trimming it to 5–15 seconds."));},8000);
       const clean=()=>{clearTimeout(timer);video.removeEventListener("seeked",done);video.removeEventListener("error",fail);};
-      video.addEventListener("seeked",done,{once:true});video.addEventListener("error",fail,{once:true});video.currentTime=time;
+      video.addEventListener("seeked",done,{once:true});video.addEventListener("error",fail,{once:true});
+      try{video.currentTime=time;}catch(e){clean();reject(e);}
+    });
+  }
+  function waitForVideo(video){
+    if(video.readyState>=2 && video.videoWidth>0)return Promise.resolve();
+    return new Promise((resolve,reject)=>{
+      const done=()=>{clean();resolve();},fail=()=>{clean();reject(new Error("Your browser cannot read this video. Try an MP4 video recorded on your phone."));};
+      const timer=setTimeout(()=>{clean();reject(new Error("Video preview did not finish loading. Re-select the video or try an MP4 clip."));},12000);
+      const clean=()=>{clearTimeout(timer);video.removeEventListener("loadeddata",done);video.removeEventListener("error",fail);};
+      video.addEventListener("loadeddata",done,{once:true});video.addEventListener("error",fail,{once:true});
     });
   }
   async function analyze(){
     const video=videoRef.current;
     setError("");setReport(null);
-    if(!video || !video.videoWidth || !Number.isFinite(video.duration)){setError("Wait for the video preview to finish loading.");return;}
-    if(video.duration>30){setError("For reliable processing, please trim the clip to 30 seconds or less.");return;}
+    if(!video){setError("Choose a swing video first.");return;}
+    if(!Number.isFinite(video.duration) || video.duration<=0){setError("The video duration could not be read. Try an MP4 (H.264) video.");return;}
+    if(video.duration>45){setError("Please trim the clip to 45 seconds or less so the swing can be analysed reliably.");return;}
     setBusy(true);setProgress("Loading on-device body-tracking model…");
     let landmarker;
     try{
+      await waitForVideo(video);
       const vision=await FilesetResolver.forVisionTasks(WASM_URL);
-      const options={
-        baseOptions:{modelAssetPath:MODEL_URL,delegate:"GPU"},
-        runningMode:"VIDEO",numPoses:1,
-        minPoseDetectionConfidence:0.45,minPosePresenceConfidence:0.45,minTrackingConfidence:0.45
-      };
+      const baseOptions={modelAssetPath:MODEL_URL,delegate:"GPU"};
+      const options={baseOptions,runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:0.35,minPosePresenceConfidence:0.35,minTrackingConfidence:0.35};
       try{landmarker=await PoseLandmarker.createFromOptions(vision,options);}
-      catch{options.baseOptions.delegate="CPU";landmarker=await PoseLandmarker.createFromOptions(vision,options);}
+      catch(gpuError){
+        try{landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{...baseOptions,delegate:"CPU"}});}
+        catch(cpuError){
+          const lite="https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+          landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:lite,delegate:"CPU"}});
+        }
+      }
       const duration=video.duration;
-      const step=1/12;
+      const step=1/10;
       const samples=[];
       let previousWrist=null, maxWristSpeed=0, maxWristSpeedTime=null;
       for(let t=0,index=0;t<duration;t+=step,index++){
@@ -104,10 +120,10 @@ export default function SwingCoach() {
         }
         previousWrist={x:m.wristX,y:m.wristY,time:t};
       }
-      if(samples.length<Math.max(5,duration*2)){throw new Error("The body tracker could not see you clearly enough. Film your full body in good light, with your feet and hands visible.");}
-      const first=samples.slice(0,Math.max(2,Math.floor(samples.length*0.12)));
-      const backswing=samples.slice(Math.floor(samples.length*0.25),Math.floor(samples.length*0.65));
-      const finish=samples.slice(Math.floor(samples.length*0.82));
+      if(samples.length<5){throw new Error("I could only track "+samples.length+" clear body frames. Put the phone farther back, show your whole body (including feet and hands), improve the lighting, and keep the camera still. A 5–15 second MP4 works best.");}
+      const first=samples.slice(0,Math.max(1,Math.floor(samples.length*0.15)));
+      const backswing=samples.slice(Math.floor(samples.length*0.2),Math.max(Math.floor(samples.length*0.65),Math.floor(samples.length*0.2)+1));
+      const finish=samples.slice(Math.floor(samples.length*0.8));
       const values=key=>samples.map(s=>s[key]).filter(Number.isFinite);
       const metric=key=>average(values(key));
       const headRange=Math.max(...values("headX"))-Math.min(...values("headX"));
@@ -144,10 +160,15 @@ export default function SwingCoach() {
       if(addressSpine!==null&&addressSpine>45)advice.push("Your setup shows a pronounced forward inclination in this view. Check camera placement and compare with a comfortable neutral posture.");
       if(spineChange>18)advice.push("Your spine inclination changes by "+round(spineChange)+"° through the clip. Review posture around transition and impact.");
       advice.push("Shoulder and hip rotation figures are 2D camera proxies. One view cannot measure true 3D rotation, pressure shift, club path or impact quality.");
-      const phases={address:round(first[0]?.time??0),top:round(backswing.reduce((best,s)=>s.wristY<best.wristY?s:best,backswing[0]).time),finish:round(finish[0]?.time??duration)};
+      const topFrame=backswing.reduce((best,s)=>s.wristY<best.wristY?s:best,backswing[0]);
+      const phases={address:round(first[0]?.time??0),top:round(topFrame?.time??0),finish:round(finish[0]?.time??duration)};
       setReport({samples:samples.length,duration:round(duration*10)/10,confidence:round(confidence*100)+"%",findings,advice,phases,view,handedness,swingType});
       setProgress("Analysis complete");
-    }catch(e){setError(e.message||"Swing analysis failed. Please try again.");}
+    }catch(e){
+      console.error("Wong's Swing Lab analysis error:",e);
+      const message=e?.message||String(e);
+      setError(message.includes("fetch")||message.includes("network")?"Could not download the body-tracking model. Check your internet connection, disable content blockers for this site, and try again.":message||"Swing analysis failed. Please try again.");
+    }
     finally{landmarker?.close();setBusy(false);}
   }
   return <section className="swing-coach">
@@ -156,7 +177,7 @@ export default function SwingCoach() {
     <div className="card">
       <h3><Video size={18}/> Upload swing video</h3><p className="muted">A ball is completely optional. Record a normal practice swing with or without a ball; the coach tracks your body movement, not ball contact.</p>
       <label className="field">Choose video<input type="file" accept="video/*" onChange={choose}/></label>
-      {videoUrl&&<><video ref={videoRef} src={videoUrl} controls playsInline preload="metadata" style={{width:"100%",maxHeight:420,borderRadius:12}}/><p className="muted">{videoName} · {videoRef.current?.videoWidth||"Loading"} px wide</p></>}
+      {videoUrl&&<><video ref={videoRef} src={videoUrl} controls playsInline preload="auto" onLoadedMetadata={()=>setVideoReady(true)} onError={()=>{setVideoReady(false);setError("This video could not be opened. Try exporting it as MP4 (H.264) and selecting it again.");}} style={{width:"100%",maxHeight:420,borderRadius:12}}/><p className="muted">{videoName} · {videoReady?(videoRef.current?.videoWidth+" px wide · ready to analyse"):"Loading video…"}</p></>}
       <p className="muted">Best results: 5–15 seconds, full body and club visible, steady phone, bright light, camera directly face-on or down-the-line. Leave space around your hands and club at the top and finish.</p>
     </div>
     <div className="card">
@@ -166,7 +187,7 @@ export default function SwingCoach() {
         <label className="field">Camera view<select value={view} onChange={e=>setView(e.target.value)}><option>Down-the-line</option><option>Face-on</option></select></label>
       </div>
       <label className="field">Playing hand<select value={handedness} onChange={e=>setHandedness(e.target.value)}><option>Right-handed</option><option>Left-handed</option></select></label><p className="muted">{handedness==="Left-handed"?"Left-handed mode mirrors the movement coordinates internally so your swing is assessed in the correct orientation.":"Right-handed mode uses the standard movement orientation."}</p>
-      <button className="btn" disabled={!videoUrl||busy} onClick={analyze}><Activity size={17}/>{busy?"Analysing video…":"Analyse complete swing"}</button>
+      <button className="btn" disabled={!videoUrl||!videoReady||busy} onClick={analyze}><Activity size={17}/>{busy?"Analysing video…":"Analyse complete swing"}</button>
       {busy&&<p className="muted"><LoaderCircle size={16}/> {progress}</p>}
       {error&&<p role="alert" className="muted">{error}</p>}
       {!busy&&progress==="Analysis complete"&&<p className="muted"><CheckCircle2 size={16}/> {progress} — processed locally in your browser.</p>}
