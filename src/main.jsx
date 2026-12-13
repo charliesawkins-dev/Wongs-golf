@@ -89,7 +89,7 @@ function App() {
   const a=document.createElement("a");a.href=url;a.download="wongs-golf-backup.json";a.click();URL.revokeObjectURL(url);
  }
 
- const nav=[["Dashboard",Home],["AI Caddie",MessageCircle],["Simulator",Gamepad2],["Swing Studio",Activity],["Net Launch Monitor",Gauge],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
+ const nav=[["Dashboard",Home],["Simulator",Gamepad2],["Swing Studio",Activity],["Net Launch Monitor",Gauge],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
  const Card=({title,children})=><section className="card"><h3>{title}</h3>{children}</section>;
  const Field=({label,children})=><label className="field">{label}{children}</label>;
  const Button=({children,...props})=><button className="btn" {...props}>{children}</button>;
@@ -99,16 +99,6 @@ function App() {
  if(tab==="Simulator") page=<><GolfSimulator shots={data.shots} aiUrl={AI_API_URL}/></>;
 
  else if(tab==="Net Launch Monitor") page=<LaunchMonitor onSaveShot={shot=>{update({shots:[...data.shots,{id:Date.now(),...shot}]});notify("Launch monitor shot saved!");}}/>;
-
- else if(tab==="AI Caddie") page=<>
-  <h2>Wong’s AI Caddie</h2><p>Your golf companion for practice, strategy and improvement.</p>
-  <Card title="Ask your golf question">
-   <div className="ai-chat" aria-live="polite">{aiMessages.map((m,i)=><div key={i} className={`ai-message ${m.role==="user"?"ai-user":"ai-assistant"}`}><span>{m.role==="user"?"YOU":"WONG’S AI CADDIE"}</span><p>{m.content}</p></div>)}{aiLoading&&<div className="ai-message ai-assistant"><span>WONG’S AI CADDIE</span><p>Thinking…</p></div>}</div>
-   <form className="ai-form" onSubmit={askCaddie}><textarea value={aiInput} onChange={e=>setAiInput(e.target.value)} placeholder="e.g. How can I stop slicing my driver?" rows="3" maxLength="2000"/><Button type="submit" disabled={aiLoading||!aiInput.trim()}><MessageCircle size={17}/> {aiLoading?"Thinking…":"Ask Wong’s AI"}</Button></form>
-   {!AI_API_URL&&<p className="muted">AI setup required: deploy the secure service and configure VITE_AI_API_URL. Never paste an API key into this page.</p>}
-  </Card>
-  <Card title="What can I help with?"><div className="quick-grid">{["Fix my slice","Improve my putting","Choose the right club","Explain golf rules"].map(q=><button className="quick" key={q} onClick={()=>setAiInput(q)}><MessageCircle size={20}/><span>{q}</span></button>)}</div></Card>
- </>;
 
  else if(tab==="Dashboard") page=<>
   <div className="welcome"><div><span className="eyebrow">YOUR PERFORMANCE CENTRE</span><h2>Welcome back, {data.name}</h2><p>Small improvements. Better golf.</p></div><div className="golf-ball">⛳</div></div>
@@ -187,10 +177,10 @@ function App() {
   <header className="topbar"><div className="logo-mark">WG</div><div className="brand"><strong>WONGS <span>GOLF</span></strong><small>PERSONAL PERFORMANCE CLUB</small></div></header>
   <div className="layout">
    <aside className="sidebar"><span className="side-label">YOUR GOLF CENTRE</span>{nav.map(([name,Icon])=><button key={name} className={tab===name?"nav-item selected":"nav-item"} onClick={()=>setTab(name)}><Icon size={18}/>{name}</button>)}</aside>
-   <main className="content">{tab!=="AI Caddie"&&tab!=="Simulator"&&tab!=="Swing Studio"&&<div className="card ai-global"><div><h3><Sparkles size={17}/> Wong’s AI coach</h3><p>Get advice based on your saved golf data and the section you are viewing.</p></div><button className="btn" onClick={()=>askAboutPage("I am on the "+tab+" section. Help me use this feature to improve my golf. My profile and saved performance data: "+JSON.stringify({goal:data.goal,shots:data.shots.slice(-30),rounds:data.rounds.slice(-10),putts:data.putts.slice(-30),gps,weather}))}>Ask AI about this</button></div>}{page}</main>
+   <main className="content">{page}</main>
   </div>
   {message&&<div className="toast">{message}</div>}
-  <nav className="mobile-nav">{nav.filter(([name])=>["Dashboard","AI Caddie","Simulator","Swing Coach","Shot Tracker","Golf GPS"].includes(name)).map(([name,Icon])=><button key={name} className={tab===name?"mobile-selected":""} onClick={()=>setTab(name)}><Icon size={19}/><span>{name==="Dashboard"?"Home":name==="AI Caddie"?"AI":name==="Simulator"?"Sim":name==="Swing Studio"?"Swing":name==="Shot Tracker"?"Shots":"GPS"}</span></button>)}</nav>
+  <nav className="mobile-nav">{nav.filter(([name])=>["Dashboard","Simulator","Swing Studio","Shot Tracker","Golf GPS"].includes(name)).map(([name,Icon])=><button key={name} className={tab===name?"mobile-selected":""} onClick={()=>setTab(name)}><Icon size={19}/><span>{name==="Dashboard"?"Home":name==="Simulator"?"Sim":name==="Swing Studio"?"Swing":name==="Shot Tracker"?"Shots":"GPS"}</span></button>)}</nav>
  </div>;
 }
 
