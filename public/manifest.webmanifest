@@ -1,0 +1,21 @@
+
+{
+  "id": "/wongs-golf/",
+  "name": "Wongs Golf",
+  "short_name": "Wongs Golf",
+  "description": "Personal golf coaching and performance tracker",
+  "start_url": "/wongs-golf/",
+  "scope": "/wongs-golf/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#09130e",
+  "theme_color": "#102219",
+  "icons": [
+    {
+      "src": "/wongs-golf/golf-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
