@@ -1,0 +1,6 @@
+name = "wongs-golf-ai"
+main = "index.js"
+compatibility_date = "2026-12-13"
+
+[vars]
+OPENAI_MODEL = "gpt-4.1-mini"
