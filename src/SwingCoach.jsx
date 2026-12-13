@@ -16,8 +16,10 @@ const round = n => Number.isFinite(n) ? Math.round(n) : null;
 const average = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : null;
 const LANDMARKS = { nose:0, leftShoulder:11, rightShoulder:12, leftElbow:13, rightElbow:14, leftWrist:15, rightWrist:16, leftHip:23, rightHip:24, leftKnee:25, rightKnee:26, leftAnkle:27, rightAnkle:28 };
 
-function measure(landmarks) {
-  const L=Object.fromEntries(Object.entries(LANDMARKS).map(([k,i])=>[k,landmarks[i]]));
+function measure(landmarks, handedness="Right-handed") {
+  // Normalize left-handed swings into the same analysis orientation as right-handed swings.
+  const normalized=handedness==="Left-handed" ? landmarks.map(p=>p?{...p,x:1-p.x}:p) : landmarks;
+  const L=Object.fromEntries(Object.entries(LANDMARKS).map(([k,i])=>[k,normalized[i]]));
   const required=[L.nose,L.leftShoulder,L.rightShoulder,L.leftWrist,L.rightWrist,L.leftHip,L.rightHip,L.leftKnee,L.rightKnee,L.leftAnkle,L.rightAnkle].every(p=>p && (p.visibility ?? 1) > 0.35);
   if(!required) return null;
   const shoulders=midpoint(L.leftShoulder,L.rightShoulder);
@@ -92,7 +94,7 @@ export default function SwingCoach() {
         const result=landmarker.detectForVideo(video,Math.round(t*1000));
         const pose=result.landmarks?.[0];
         if(!pose)continue;
-        const m=measure(pose);
+        const m=measure(pose,handedness);
         if(!m)continue;
         m.time=t;samples.push(m);
         if(previousWrist){
@@ -150,12 +152,12 @@ export default function SwingCoach() {
   }
   return <section className="swing-coach">
     <h2>Wong's Swing Lab</h2>
-    <p>Automatic, on-device video analysis. No AI service, account key or video upload to a server.</p>
+    <p>Automatic, on-device video analysis for right- and left-handed golfers. No AI service, account key or video upload to a server. You do not need to hit a ball — practice swings are analysed too.</p>
     <div className="card">
-      <h3><Video size={18}/> Upload swing video</h3>
+      <h3><Video size={18}/> Upload swing video</h3><p className="muted">A ball is completely optional. Record a normal practice swing with or without a ball; the coach tracks your body movement, not ball contact.</p>
       <label className="field">Choose video<input type="file" accept="video/*" onChange={choose}/></label>
       {videoUrl&&<><video ref={videoRef} src={videoUrl} controls playsInline preload="metadata" style={{width:"100%",maxHeight:420,borderRadius:12}}/><p className="muted">{videoName} · {videoRef.current?.videoWidth||"Loading"} px wide</p></>}
-      <p className="muted">Best results: 5–15 seconds, full body visible, steady phone, bright light, camera directly face-on or down-the-line.</p>
+      <p className="muted">Best results: 5–15 seconds, full body and club visible, steady phone, bright light, camera directly face-on or down-the-line. Leave space around your hands and club at the top and finish.</p>
     </div>
     <div className="card">
       <h3>Analysis settings</h3>
@@ -163,7 +165,7 @@ export default function SwingCoach() {
         <label className="field">Club<select value={swingType} onChange={e=>setSwingType(e.target.value)}>{["Driver","Fairway wood","Hybrid","Iron","Wedge"].map(x=><option key={x}>{x}</option>)}</select></label>
         <label className="field">Camera view<select value={view} onChange={e=>setView(e.target.value)}><option>Down-the-line</option><option>Face-on</option></select></label>
       </div>
-      <label className="field">Handedness<select value={handedness} onChange={e=>setHandedness(e.target.value)}><option>Right-handed</option><option>Left-handed</option></select></label>
+      <label className="field">Playing hand<select value={handedness} onChange={e=>setHandedness(e.target.value)}><option>Right-handed</option><option>Left-handed</option></select></label><p className="muted">{handedness==="Left-handed"?"Left-handed mode mirrors the movement coordinates internally so your swing is assessed in the correct orientation.":"Right-handed mode uses the standard movement orientation."}</p>
       <button className="btn" disabled={!videoUrl||busy} onClick={analyze}><Activity size={17}/>{busy?"Analysing video…":"Analyse complete swing"}</button>
       {busy&&<p className="muted"><LoaderCircle size={16}/> {progress}</p>}
       {error&&<p role="alert" className="muted">{error}</p>}
