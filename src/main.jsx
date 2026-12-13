@@ -23,9 +23,6 @@ function App() {
  const [weather,setWeather] = useState(null);
  const [video,setVideo] = useState("");
  const [message,setMessage] = useState("");
- const [aiMessages,setAiMessages] = useState([{role:"assistant",content:"Hi! I’m Wong’s AI Caddie. Ask me about your swing, clubs, putting, golf rules or course strategy."}]);
- const [aiInput,setAiInput] = useState("");
- const [aiLoading,setAiLoading] = useState(false);
  const AI_API_URL = import.meta.env.VITE_AI_API_URL;
 
  useEffect(()=>{localStorage.setItem("wongs-golf-data",JSON.stringify(data));},[data]);
@@ -36,25 +33,7 @@ function App() {
  const avg = (arr,key)=>arr.length?Math.round(arr.reduce((n,x)=>n+Number(x[key]||0),0)/arr.length):0;
  const longest = data.shots.length?Math.max(...data.shots.map(s=>Number(s.distance))):0;
 
- function askAboutPage(topic){setAiInput(topic);setTab("AI Caddie");}
-
- async function askCaddie(e){
-  e.preventDefault();
-  const question=aiInput.trim();
-  if(!question||aiLoading)return;
-  const next=[...aiMessages,{role:"user",content:question+"\n\nGolfer context: "+JSON.stringify({name:data.name,goal:data.goal,shots:data.shots.slice(-30),rounds:data.rounds.slice(-10),putts:data.putts.slice(-30)})}];
-  setAiMessages(next);setAiInput("");setAiLoading(true);
-  if(!AI_API_URL){setAiMessages([...next,{role:"assistant",content:"I’m ready to help! The AI connection still needs to be switched on. The website code is in place, but the secure AI service must be deployed and its URL added as VITE_AI_API_URL. Your API key should only be stored as a server secret, never in this website."}]);setAiLoading(false);return;}
-  try{
-   const response=await fetch(AI_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:next.slice(-12),context:{name:data.name,goal:data.goal,shots:data.shots.slice(-20),rounds:data.rounds.slice(-8),putts:data.putts.slice(-20)}})});
-   const result=await response.json();
-   if(!response.ok)throw new Error(result.error||"The AI service could not respond.");
-   setAiMessages([...next,{role:"assistant",content:result.reply||"Sorry, I couldn’t form a reply. Try asking another way."}]);
-  }catch(error){setAiMessages([...next,{role:"assistant",content:`I couldn’t reach the AI service: ${error.message}`}]);}
-  finally{setAiLoading(false);}
- }
-
- function addShot(e){
+  function addShot(e){
   e.preventDefault();
   const f=new FormData(e.currentTarget);
   const carry=Number(f.get("carry")),distance=Number(f.get("distance"));
