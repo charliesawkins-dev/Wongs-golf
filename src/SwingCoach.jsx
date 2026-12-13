@@ -207,7 +207,9 @@ export default function SwingCoach({onReport}) {
       advice.push("Shoulder and hip rotation figures are 2D camera proxies. One view cannot measure true 3D rotation, pressure shift, club path or impact quality.");
       const topFrame=backswing.reduce((best,s)=>s.wristY<best.wristY?s:best,backswing[0]);
       const phases={address:round(first[0]?.time??0),top:round(topFrame?.time??0),finish:round(finish[0]?.time??duration)};
-      const nextReport={samples:samples.length,duration:round(duration*10)/10,confidence:round(confidence*100)+"%",findings,advice,phases,view,handedness,swingType};\n      setReport(nextReport);\n      onReport?.(nextReport);
+      const nextReport={samples:samples.length,duration:round(duration*10)/10,confidence:round(confidence*100)+"%",findings,advice,phases,view,handedness,swingType};;
+      setReport(nextReport);
+      onReport?.(nextReport);
       setProgress("Analysis complete");
     }catch(e){
       console.error("Wong's Swing Lab analysis error:",e);
