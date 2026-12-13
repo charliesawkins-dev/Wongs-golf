@@ -185,7 +185,7 @@ function App() {
    <main className="content">{page}</main>
   </div>
   {message&&<div className="toast">{message}</div>}
-  <nav className="mobile-nav">{nav.slice(0,5).map(([name,Icon])=><button key={name} className={tab===name?"mobile-selected":""} onClick={()=>setTab(name)}><Icon size={19}/><span>{name==="Dashboard"?"Home":name==="Swing Coach"?"Swing":name==="Shot Tracker"?"Shots":name==="Club Distances"?"Clubs":"GPS"}</span></button>)}</nav>
+  <nav className="mobile-nav">{nav.filter(([name])=>["Dashboard","AI Caddie","Swing Coach","Shot Tracker","Golf GPS"].includes(name)).map(([name,Icon])=><button key={name} className={tab===name?"mobile-selected":""} onClick={()=>setTab(name)}><Icon size={19}/><span>{name==="Dashboard"?"Home":name==="AI Caddie"?"AI":name==="Swing Coach"?"Swing":name==="Shot Tracker"?"Shots":"GPS"}</span></button>)}</nav>
  </div>;
 }
 
