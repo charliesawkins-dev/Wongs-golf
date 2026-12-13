@@ -58,6 +58,7 @@ export default function SwingCoach() {
   const [busy,setBusy]=useState(false);
   const [progress,setProgress]=useState("");
   const [error,setError]=useState("");
+  const [failureStage,setFailureStage]=useState("");
   const [report,setReport]=useState(null);
 
   useEffect(()=>()=>{if(urlRef.current) URL.revokeObjectURL(urlRef.current);},[]);
@@ -92,13 +93,16 @@ export default function SwingCoach() {
     if(!video){setError("Choose a swing video first.");return;}
     if(!Number.isFinite(video.duration) || video.duration<=0){setError("The video duration could not be read. Try an MP4 (H.264) video.");return;}
     if(video.duration>45){setError("Please trim the clip to 45 seconds or less so the swing can be analysed reliably.");return;}
-    setBusy(true);setProgress("Loading on-device body-tracking model…");
+    setBusy(true);setFailureStage("Starting analysis");setProgress("Loading on-device body-tracking model…");
     let landmarker;
     try{
+      setFailureStage("Reading video metadata");
       await waitForVideo(video);
+      setFailureStage("Downloading MediaPipe runtime");
       const vision=await FilesetResolver.forVisionTasks(WASM_URL);
       const baseOptions={modelAssetPath:MODEL_URL,delegate:"GPU"};
       const options={baseOptions,runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:0.35,minPosePresenceConfidence:0.35,minTrackingConfidence:0.35};
+      setFailureStage("Loading pose model (GPU/CPU)");
       try{landmarker=await PoseLandmarker.createFromOptions(vision,options);}
       catch(gpuError){
         try{landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{...baseOptions,delegate:"CPU"}});}
@@ -107,6 +111,7 @@ export default function SwingCoach() {
           landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:lite,delegate:"CPU"}});
         }
       }
+      setFailureStage("Preparing video frames");
       const duration=video.duration;
       // Downscale 4K phone footage before inference: pose accuracy is retained
       // while memory use and Safari/GPU crashes are dramatically reduced.
@@ -120,11 +125,13 @@ export default function SwingCoach() {
       const samples=[];
       let previousWrist=null, maxWristSpeed=0, maxWristSpeedTime=null, lastTimestamp=-1;
       for(let t=0,index=0;t<duration;t+=step,index++){
+        setFailureStage("Decoding video frame "+index);
         setProgress("Tracking body movement… "+Math.min(99,Math.round(t/duration*100))+"%");
         await seek(video,Math.min(t,Math.max(0,duration-0.04)));
         ctx.drawImage(video,0,0,canvas.width,canvas.height);
         const timestamp=Math.max(lastTimestamp+1,Math.round(t*1000));
         lastTimestamp=timestamp;
+        setFailureStage("Analysing body pose at "+t.toFixed(2)+" seconds");
         const result=landmarker.detectForVideo(canvas,timestamp);
         const pose=result.landmarks?.[0];
         if(!pose)continue;
@@ -184,8 +191,9 @@ export default function SwingCoach() {
       setProgress("Analysis complete");
     }catch(e){
       console.error("Wong's Swing Lab analysis error:",e);
-      const message=e?.message||String(e);
-      setError(message.includes("fetch")||message.includes("network")?"Could not download the body-tracking model. Check your internet connection, disable content blockers for this site, and try again.":message||("Analysis stopped unexpectedly ("+(e?.name||"unknown error")+"). Reload Wong's Golf and try again. If it happens again, send us the browser console error."));
+      const message=e?.message||String(e)||"No error message was provided by the browser.";
+      const detail=(e?.name||"Error")+": "+message;
+      setError("Analysis stopped during: "+failureStage+". "+detail+" If this is an iPhone .MOV file, export a short MP4 (H.264) copy and try again.");
     }
     finally{landmarker?.close();setBusy(false);}
   }
@@ -207,7 +215,7 @@ export default function SwingCoach() {
       <label className="field">Playing hand<select value={handedness} onChange={e=>setHandedness(e.target.value)}><option>Right-handed</option><option>Left-handed</option></select></label><p className="muted">{handedness==="Left-handed"?"Left-handed mode mirrors the movement coordinates internally so your swing is assessed in the correct orientation.":"Right-handed mode uses the standard movement orientation."}</p>
       <button className="btn" disabled={!videoUrl||!videoReady||busy} onClick={analyze}><Activity size={17}/>{busy?"Analysing video…":"Analyse complete swing"}</button>
       {busy&&<p className="muted"><LoaderCircle size={16}/> {progress}</p>}
-      {error&&<p role="alert" className="muted">{error}</p>}
+      {error&&<p role="alert" className="muted" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{error}</p>}
       {!busy&&progress==="Analysis complete"&&<p className="muted"><CheckCircle2 size={16}/> {progress} — processed locally in your browser.</p>}
     </div>
     {report&&<div className="card" aria-live="polite">
