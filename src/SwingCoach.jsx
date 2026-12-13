@@ -13,6 +13,20 @@ const angle = (a,b,c) => {
   return mag ? Math.acos(clamp(dot/mag,-1,1))*180/Math.PI : null;
 };
 const round = n => Number.isFinite(n) ? Math.round(n) : null;
+const describeFailure = error => {
+  if (typeof error === "string") return error;
+  if (!error || typeof error !== "object") return String(error ?? "Unknown error");
+  const parts = [];
+  if (error.name) parts.push(error.name);
+  if (error.message) parts.push(error.message);
+  if (error.type) parts.push("event=" + error.type);
+  const target = error.target || error.currentTarget;
+  if (target?.tagName) parts.push("target=" + target.tagName.toLowerCase());
+  if (target?.src || target?.currentSrc) parts.push("url=" + (target.currentSrc || target.src));
+  if (target?.error?.message) parts.push("targetError=" + target.error.message);
+  if (target?.error?.code) parts.push("targetErrorCode=" + target.error.code);
+  return parts.join("; ") || Object.prototype.toString.call(error);
+};
 const average = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : null;
 const LANDMARKS = { nose:0, leftShoulder:11, rightShoulder:12, leftElbow:13, rightElbow:14, leftWrist:15, rightWrist:16, leftHip:23, rightHip:24, leftKnee:25, rightKnee:26, leftAnkle:27, rightAnkle:28 };
 
@@ -93,10 +107,10 @@ export default function SwingCoach() {
     if(!video){setError("Choose a swing video first.");return;}
     if(!Number.isFinite(video.duration) || video.duration<=0){setError("The video duration could not be read. Try an MP4 (H.264) video.");return;}
     if(video.duration>45){setError("Please trim the clip to 45 seconds or less so the swing can be analysed reliably.");return;}
-    setBusy(true);stage("Starting analysis");setProgress("Loading on-device body-tracking model…");
-    let landmarker;
     let currentStage="Starting analysis";
     const stage=s=>{currentStage=s;setFailureStage(s);};
+    setBusy(true);stage("Starting analysis");setProgress("Loading on-device body-tracking model…");
+    let landmarker;
     try{
       stage("Reading video metadata");
       await waitForVideo(video);
@@ -105,12 +119,16 @@ export default function SwingCoach() {
       const baseOptions={modelAssetPath:MODEL_URL,delegate:"GPU"};
       const options={baseOptions,runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:0.35,minPosePresenceConfidence:0.35,minTrackingConfidence:0.35};
       stage("Loading pose model (GPU/CPU)");
+      const modelFailures=[];
       try{landmarker=await PoseLandmarker.createFromOptions(vision,options);}
       catch(gpuError){
+        modelFailures.push("GPU model: "+describeFailure(gpuError));
         try{landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{...baseOptions,delegate:"CPU"}});}
         catch(cpuError){
+          modelFailures.push("CPU full model: "+describeFailure(cpuError));
           const lite="https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
-          landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:lite,delegate:"CPU"}});
+          try{landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:lite,delegate:"CPU"}});}
+          catch(liteError){modelFailures.push("CPU lite model: "+describeFailure(liteError));throw new Error("All pose-model loading attempts failed. "+modelFailures.join(" | "));}
         }
       }
       stage("Preparing video frames");
