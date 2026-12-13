@@ -66,7 +66,7 @@ export default function SwingCompare(){
  function pick(e,setter){const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith("video/")){setError("Choose a video file.");return;}const url=URL.createObjectURL(f);urls.current.push(url);setter({file:f,url});setError("");setReport(null);}
  async function compare(){
   setError("");setReport(null);if(!refFile||!myFile){setError("Add both the Rory reference clip and your own swing video.");return;}
-  setBusy(true);let proModel=null,youModel=null;
+  setBusy(true);let model=null;
   try{
    setProgress("Loading local pose model…");
    const vision=await FilesetResolver.forVisionTasks(WASM_URL);
@@ -77,19 +77,17 @@ export default function SwingCompare(){
    };
    const rv=document.createElement("video"),mv=document.createElement("video");
    rv.src=refFile.url;mv.src=myFile.url;rv.muted=mv.muted=true;rv.playsInline=mv.playsInline=true;
-   setProgress("Loading a fresh pose tracker for Rory…");
-   proModel=await makeModel();
+   setProgress("Loading one pose tracker for both clips…");
+   model=await makeModel();
    setProgress("Analysing Rory reference clip…");
-   const pro=await scan(rv,proModel,false,p=>setProgress("Analysing Rory reference… "+p+"%"));
-   proModel.close();proModel=null;
-   setProgress("Loading a separate pose tracker for your swing…");
-   youModel=await makeModel();
-   setProgress("Analysing your swing…");
-   // Each video gets its own MediaPipe graph. Its timestamps can safely start at zero.
-   const you=await scan(mv,youModel,hand==="Left-handed",p=>setProgress("Analysing your swing… "+p+"%"));
+   const pro=await scan(rv,model,false,p=>setProgress("Analysing Rory reference… "+p+"%"));
+   setProgress("Analysing your swing with the same tracker…");
+   // Reuse one IMAGE-mode graph for both clips to avoid resetting MediaPipe's
+   // internal graph timestamp between separate landmarker instances.
+   const you=await scan(mv,model,hand==="Left-handed",p=>setProgress("Analysing your swing… "+p+"%"));
    setReport({pro,you});
   }catch(e){setError(e?.message||"Comparison failed. Please try another video.");}
-  finally{proModel?.close();youModel?.close();setBusy(false);setProgress("");}
+  finally{model?.close();setBusy(false);setProgress("");}
  }
  return <section className="swing-coach">
   <h2>Rory McIlroy Swing Comparison</h2>
