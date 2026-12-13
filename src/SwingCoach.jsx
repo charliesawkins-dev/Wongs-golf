@@ -211,8 +211,29 @@ export default function SwingCoach({onReport}) {
       if(addressKnee!==null&&addressKnee<8)priorities.push({metricKey:"knee",metricName:"Address knee flex",unit:"°",direction:"higher",targetValue:8,title:"Address knee flex",observation:advice.find(x=>x.includes("limited knee flex"))||"Your setup shows limited knee flex.",drill:"Rehearse 5 comfortable athletic setup positions with a small knee bend. Do not force the position."});
       if(addressSpine!==null&&addressSpine>45)priorities.push({metricKey:"spine",metricName:"Address spine inclination",unit:"°",direction:"lower",targetValue:45,title:"Setup posture",observation:advice.find(x=>x.includes("pronounced forward inclination"))||"Your setup shows pronounced forward inclination in this view.",drill:"Check camera placement, then rehearse a comfortable hip hinge with a neutral back. Do not chase a specific angle."});
       if(spineChange>18)priorities.push({metricKey:"spineChange",metricName:"Spine-angle change",unit:"°",direction:"lower",targetValue:18,title:"Spine-angle stability",observation:advice.find(x=>x.includes("Spine inclination changes"))||"Your spine inclination changes noticeably through the swing.",drill:"Make 5 slow swings and review posture around transition and impact. Keep the movement comfortable."});
-      const topFrame=backswing.reduce((best,s)=>s.wristY<best.wristY?s:best,backswing[0]);
-      const phases={address:round(first[0]?.time??0),top:round(topFrame?.time??0),finish:round(finish[0]?.time??duration)};
+      // Estimate swing phases from the tracked wrist path rather than fixed
+      // percentages of the whole clip. These are visual phase proxies, not impact detection.
+      const topStart=Math.floor(samples.length*0.12);
+      const topEnd=Math.max(topStart+1,Math.floor(samples.length*0.78));
+      let topIndex=topStart;
+      for(let i=topStart+1;i<topEnd;i++)if(samples[i].wristY<samples[topIndex].wristY)topIndex=i;
+      const wristSpeeds=samples.map((point,i)=>{if(i===0)return 0;const prev=samples[i-1];const dt=Math.max(0.001,point.time-prev.time);return Math.hypot(point.wristX-prev.wristX,point.wristY-prev.wristY)/dt;});
+      let downswingPeakIndex=Math.min(samples.length-1,topIndex+1);
+      for(let i=topIndex+1;i<samples.length;i++)if(wristSpeeds[i]>wristSpeeds[downswingPeakIndex])downswingPeakIndex=i;
+      const addressTime=samples[0]?.time??0;
+      const topTime=samples[topIndex]?.time??addressTime;
+      const peakTime=samples[downswingPeakIndex]?.time??topTime;
+      const finishTime=samples[samples.length-1]?.time??duration;
+      const backswingTime=Math.max(0,topTime-addressTime);
+      const downswingTime=Math.max(0,peakTime-topTime);
+      const tempoRatio=downswingTime>0?backswingTime/downswingTime:null;
+      if(tempoRatio!==null&&Number.isFinite(tempoRatio)){
+        findings.push({name:"Estimated swing tempo",value:tempoRatio.toFixed(1)+":1",note:"Backswing time divided by time from the estimated top to peak wrist speed. This is a video-based timing estimate, not a measured club tempo."});
+        if(tempoRatio>4.2)advice.push("Your estimated backswing-to-downswing timing is "+tempoRatio.toFixed(1)+":1. Try a smoother transition drill and compare again; this ratio alone does not determine swing quality.");
+        else if(tempoRatio<1.8)advice.push("Your estimated transition looks relatively quick ("+tempoRatio.toFixed(1)+":1). Try a controlled rehearsal from the top without forcing a particular tempo.");
+        else advice.push("Your estimated backswing-to-downswing timing is "+tempoRatio.toFixed(1)+":1. Track whether this stays consistent across several swings.");
+      }
+      const phases={address:round(addressTime),top:round(topTime),downswingPeak:round(peakTime),finish:round(finishTime),backswing:round(backswingTime),downswing:round(downswingTime),tempo:tempoRatio===null?null:round(tempoRatio)};
       const nextReport={samples:samples.length,duration:round(duration*10)/10,confidence:round(confidence*100)+"%",findings,advice,priorities,phases,view,handedness,swingType};
       setReport(nextReport);
       onReport?.(nextReport);
@@ -250,7 +271,7 @@ export default function SwingCoach({onReport}) {
     </div>
     {report&&<div className="card" aria-live="polite">
       <h3><CheckCircle2 size={18}/> Your swing report</h3>
-      <div className="stats-grid"><div className="stat"><span>Frames tracked</span><strong>{report.samples}</strong></div><div className="stat"><span>Video duration</span><strong>{report.duration}s</strong></div><div className="stat"><span>Pose visibility</span><strong>{report.confidence}</strong></div><div className="stat"><span>Top position</span><strong>{report.phases.top}s</strong></div></div>
+      <div className="stats-grid"><div className="stat"><span>Frames tracked</span><strong>{report.samples}</strong></div><div className="stat"><span>Video duration</span><strong>{report.duration}s</strong></div><div className="stat"><span>Pose visibility</span><strong>{report.confidence}</strong></div><div className="stat"><span>Top position</span><strong>{report.phases.top}s</strong></div><div className="stat"><span>Backswing</span><strong>{report.phases.backswing}s</strong></div><div className="stat"><span>Downswing to wrist-speed peak</span><strong>{report.phases.downswing}s</strong></div><div className="stat"><span>Estimated tempo</span><strong>{report.phases.tempo===null?"—":report.phases.tempo+":1"}</strong></div></div>
       <h3>Your measured swing profile</h3><p className="muted">These measurements describe this recording and establish a personal baseline. Keep the same camera position to compare future swings.</p>
       {report.findings.map(x=><div className="list-row" key={x.name}><div><strong>{x.name}</strong><div className="muted">{x.note}</div></div><strong>{x.value}</strong></div>)}
       <h3 style={{marginTop:18}}>Coaching checkpoints</h3>
