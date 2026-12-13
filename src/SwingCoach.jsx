@@ -205,9 +205,15 @@ export default function SwingCoach({onReport}) {
       if(addressSpine!==null&&addressSpine>45)advice.push("Your setup shows a pronounced forward inclination in this view. Check camera placement and compare with a comfortable neutral posture.");
       if(spineChange>18)advice.push("Your spine inclination changes by "+round(spineChange)+"° through the clip. Review posture around transition and impact.");
       advice.push("Shoulder and hip rotation figures are 2D camera proxies. One view cannot measure true 3D rotation, pressure shift, club path or impact quality.");
+      const priorities=[];
+      if(headRange>0.12)priorities.push({metricKey:"head",metricName:"Head horizontal movement",unit:"% of frame width",direction:"lower",targetValue:12,title:"Head movement",observation:advice[0],drill:"Make 5 slow rehearsals while keeping balance and allowing a natural head turn. Re-film from the same position."});
+      if(hipRange>0.16)priorities.push({metricKey:"pelvis",metricName:"Pelvis horizontal movement",unit:"% of frame width",direction:"lower",targetValue:16,title:"Pelvis movement",observation:advice[1],drill:"Make 5 slow rehearsals focusing on a balanced turn rather than sliding laterally. Re-film from the same position."});
+      if(addressKnee!==null&&addressKnee<8)priorities.push({metricKey:"knee",metricName:"Address knee flex",unit:"°",direction:"higher",targetValue:8,title:"Address knee flex",observation:advice.find(x=>x.includes("limited knee flex"))||"Your setup shows limited knee flex.",drill:"Rehearse 5 comfortable athletic setup positions with a small knee bend. Do not force the position."});
+      if(addressSpine!==null&&addressSpine>45)priorities.push({metricKey:"spine",metricName:"Address spine inclination",unit:"°",direction:"lower",targetValue:45,title:"Setup posture",observation:advice.find(x=>x.includes("pronounced forward inclination"))||"Your setup shows pronounced forward inclination in this view.",drill:"Check camera placement, then rehearse a comfortable hip hinge with a neutral back. Do not chase a specific angle."});
+      if(spineChange>18)priorities.push({metricKey:"spineChange",metricName:"Spine-angle change",unit:"°",direction:"lower",targetValue:18,title:"Spine-angle stability",observation:advice.find(x=>x.includes("Spine inclination changes"))||"Your spine inclination changes noticeably through the swing.",drill:"Make 5 slow swings and review posture around transition and impact. Keep the movement comfortable."});
       const topFrame=backswing.reduce((best,s)=>s.wristY<best.wristY?s:best,backswing[0]);
       const phases={address:round(first[0]?.time??0),top:round(topFrame?.time??0),finish:round(finish[0]?.time??duration)};
-      const nextReport={samples:samples.length,duration:round(duration*10)/10,confidence:round(confidence*100)+"%",findings,advice,phases,view,handedness,swingType};;
+      const nextReport={samples:samples.length,duration:round(duration*10)/10,confidence:round(confidence*100)+"%",findings,advice,priorities,phases,view,handedness,swingType};
       setReport(nextReport);
       onReport?.(nextReport);
       setProgress("Analysis complete");
