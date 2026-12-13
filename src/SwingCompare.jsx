@@ -25,17 +25,17 @@ function poseMetrics(points, mirror=false){
 }
 function seek(video,t){return new Promise((resolve,reject)=>{if(Math.abs(video.currentTime-t)<.02&&video.readyState>=2)return resolve();const timer=setTimeout(()=>{clean();reject(Error("Video seek timed out. Try an MP4 (H.264) copy."));},7000);const done=()=>{clean();resolve();},fail=()=>{clean();reject(Error("The browser could not decode this video."));};const clean=()=>{clearTimeout(timer);video.removeEventListener("seeked",done);video.removeEventListener("error",fail);};video.addEventListener("seeked",done,{once:true});video.addEventListener("error",fail,{once:true});video.currentTime=t;});}
 function ready(v){if(v.readyState>=2&&v.videoWidth)return Promise.resolve();return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{clean();reject(Error("Video preview did not load. Try MP4 (H.264)."));},12000);const done=()=>{clean();resolve();},fail=()=>{clean();reject(Error("This video format is not supported by your browser."));},clean=()=>{clearTimeout(timer);v.removeEventListener("loadeddata",done);v.removeEventListener("error",fail);};v.addEventListener("loadeddata",done,{once:true});v.addEventListener("error",fail,{once:true});});}
-async function scan(video,model,mirror,onProgress){
+async function scan(video,model,mirror,onProgress,timestampOffset=0){
  await ready(video);
  if(!Number.isFinite(video.duration)||video.duration<=0||video.duration>45)throw Error("Use a reference clip between 1 and 45 seconds.");
  const canvas=document.createElement("canvas"),scale=Math.min(1,960/video.videoWidth);
  canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
  const ctx=canvas.getContext("2d");if(!ctx)throw Error("Could not prepare video frames.");
- const step=Math.max(.12,video.duration/100),samples=[];let ts=-1;
+ const step=Math.max(.12,video.duration/100),samples=[];let ts=timestampOffset-1;
  for(let t=0,i=0;t<video.duration;t+=step,i++){
   onProgress(Math.round(t/video.duration*100));
   await seek(video,Math.min(t,video.duration-.04));ctx.drawImage(video,0,0,canvas.width,canvas.height);
-  ts=Math.max(ts+1,Math.round(t*1000));
+  ts=Math.max(ts+1,timestampOffset+Math.round(t*1000));
   const points=model.detectForVideo(canvas,ts).landmarks?.[0];if(!points)continue;
   const m=poseMetrics(points,mirror);if(m)samples.push(m);
  }
@@ -78,7 +78,7 @@ export default function SwingCompare(){
    setProgress("Analysing Rory reference clip…");
    const pro=await scan(rv,model,false,p=>setProgress("Analysing Rory reference… "+p+"%"));
    setProgress("Analysing your swing…");
-   const you=await scan(mv,model,hand==="Left-handed",p=>setProgress("Analysing your swing… "+p+"%"));
+   const you=await scan(mv,model,hand==="Left-handed",p=>setProgress("Analysing your swing… "+p+"%"),Math.ceil(rv.duration*1000)+1);
    setReport({pro,you});
   }catch(e){setError(e?.message||"Comparison failed. Please try another video.");}
   finally{model?.close();setBusy(false);setProgress("");}
