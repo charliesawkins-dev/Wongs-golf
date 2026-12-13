@@ -22,7 +22,7 @@ export default function SwingStudio({aiUrl,playerName,goal,shots,onPracticeUpdat
   <section className="card">
    <h3><Trophy size={18}/> 2. Pro Comparison — find what to work on</h3>
    <p className="muted">Then compare a similar-angle Rory clip with your swing. The report highlights the biggest measurable differences and suggests practice drills.</p>
-   <SwingCompare onReport={report=>onPracticeUpdate?.({source:'Rory comparison',updatedAt:new Date().toISOString(),view:'Comparison',drills:report.practicePlan,findings:[]})}/>
+   <SwingCompare onReport={report=>onPracticeUpdate?.({source:'Rory comparison',updatedAt:new Date().toISOString(),view:'Comparison',drills:report.practicePlan,findings:[{name:"Spine inclination",value:report.you.metrics.spine.toFixed(1)+"°",note:"Rory reference: "+report.pro.metrics.spine.toFixed(1)+"°"},{name:"Knee flex",value:report.you.metrics.knee.toFixed(1)+"°",note:"Rory reference: "+report.pro.metrics.knee.toFixed(1)+"°"},{name:"Shoulder/hip separation",value:report.you.metrics.separation.toFixed(1)+"°",note:"Rory reference: "+report.pro.metrics.separation.toFixed(1)+"°"},{name:"Head movement",value:report.you.metrics.head.toFixed(1)+"% frame",note:"Rory reference: "+report.pro.metrics.head.toFixed(1)+"% frame"},{name:"Pelvis movement",value:report.you.metrics.pelvis.toFixed(1)+"% frame",note:"Rory reference: "+report.pro.metrics.pelvis.toFixed(1)+"% frame"},{name:"Wrist travel",value:report.you.metrics.wristY.toFixed(1)+"% frame",note:"Rory reference: "+report.pro.metrics.wristY.toFixed(1)+"% frame"}]})}/>
   </section>
  </section>;
 }
