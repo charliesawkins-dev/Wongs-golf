@@ -3,7 +3,7 @@ import { Activity, Trophy } from "lucide-react";
 import SwingCoach from "./SwingCoach.jsx";
 import SwingCompare from "./SwingCompare.jsx";
 
-export default function SwingStudio({aiUrl,playerName,goal,shots}) {
+export default function SwingStudio({aiUrl,playerName,goal,shots,onPracticeUpdate}) {
  return <section className="swing-studio">
   <header className="card">
    <span className="eyebrow">WONG'S GOLF PERFORMANCE LAB</span>
@@ -17,12 +17,12 @@ export default function SwingStudio({aiUrl,playerName,goal,shots}) {
   <section className="card">
    <h3><Activity size={18}/> 1. Swing Coach — understand your own swing</h3>
    <p className="muted">Start here to establish your movement baseline and receive coaching checkpoints from your video.</p>
-   <SwingCoach aiUrl={aiUrl} playerName={playerName} goal={goal} shots={shots}/>
+   <SwingCoach aiUrl={aiUrl} playerName={playerName} goal={goal} shots={shots} onReport={report=>onPracticeUpdate?.({source:'Swing Lab',updatedAt:new Date().toISOString(),club:report.swingType,view:report.view,handedness:report.handedness,drills:report.advice.slice(0,4).map((text,i)=>({title:'Priority '+(i+1),observation:text,drill:i===0?'Make 5 slow, controlled rehearsals. Film another swing from the same camera position and check whether this movement changes.':'Practise 5 deliberate swings focusing on this checkpoint, then re-record and compare.'})),findings:report.findings})}/>
   </section>
   <section className="card">
    <h3><Trophy size={18}/> 2. Pro Comparison — find what to work on</h3>
    <p className="muted">Then compare a similar-angle Rory clip with your swing. The report highlights the biggest measurable differences and suggests practice drills.</p>
-   <SwingCompare/>
+   <SwingCompare onReport={report=>onPracticeUpdate?.({source:'Rory comparison',updatedAt:new Date().toISOString(),view:'Comparison',drills:report.practicePlan,findings:[]})}/>
   </section>
  </section>;
 }
