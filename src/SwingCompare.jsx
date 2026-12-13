@@ -66,22 +66,30 @@ export default function SwingCompare(){
  function pick(e,setter){const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith("video/")){setError("Choose a video file.");return;}const url=URL.createObjectURL(f);urls.current.push(url);setter({file:f,url});setError("");setReport(null);}
  async function compare(){
   setError("");setReport(null);if(!refFile||!myFile){setError("Add both the Rory reference clip and your own swing video.");return;}
-  setBusy(true);let model;
+  setBusy(true);let proModel=null,youModel=null;
   try{
    setProgress("Loading local pose model…");
    const vision=await FilesetResolver.forVisionTasks(WASM_URL);
    const options={runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:.35,minPosePresenceConfidence:.35,minTrackingConfidence:.35};
-   try{model=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:"GPU"}});}
-   catch{model=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:"CPU"}});}
+   const makeModel=async()=>{
+    try{return await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:"GPU"}});}
+    catch{return await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:"CPU"}});}
+   };
    const rv=document.createElement("video"),mv=document.createElement("video");
    rv.src=refFile.url;mv.src=myFile.url;rv.muted=mv.muted=true;rv.playsInline=mv.playsInline=true;
+   setProgress("Loading a fresh pose tracker for Rory…");
+   proModel=await makeModel();
    setProgress("Analysing Rory reference clip…");
-   const pro=await scan(rv,model,false,p=>setProgress("Analysing Rory reference… "+p+"%"));
+   const pro=await scan(rv,proModel,false,p=>setProgress("Analysing Rory reference… "+p+"%"));
+   proModel.close();proModel=null;
+   setProgress("Loading a separate pose tracker for your swing…");
+   youModel=await makeModel();
    setProgress("Analysing your swing…");
-   const you=await scan(mv,model,hand==="Left-handed",p=>setProgress("Analysing your swing… "+p+"%"),Math.ceil(rv.duration*1000)+1);
+   // Each video gets its own MediaPipe graph. Its timestamps can safely start at zero.
+   const you=await scan(mv,youModel,hand==="Left-handed",p=>setProgress("Analysing your swing… "+p+"%"));
    setReport({pro,you});
   }catch(e){setError(e?.message||"Comparison failed. Please try another video.");}
-  finally{model?.close();setBusy(false);setProgress("");}
+  finally{proModel?.close();youModel?.close();setBusy(false);setProgress("");}
  }
  return <section className="swing-coach">
   <h2>Rory McIlroy Swing Comparison</h2>
