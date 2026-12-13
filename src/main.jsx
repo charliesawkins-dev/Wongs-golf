@@ -122,7 +122,7 @@ function App() {
   <Card title="Recent shots">{data.shots.slice(-5).reverse().map(s=><div className="list-row" key={s.id}><span>{s.club}</span><strong>{s.distance}m</strong></div>)}{!data.shots.length&&<p>No shots recorded yet.</p>}</Card>
  </>;
 
- else if(tab==="Swing Studio") page=<SwingStudio aiUrl={AI_API_URL} playerName={data.name} goal={data.goal} shots={data.shots}/>;
+ else if(tab==="Swing Studio") page=<SwingStudio aiUrl={AI_API_URL} playerName={data.name} goal={data.goal} shots={data.shots} onPracticeUpdate={plan=>update({swingPractice:plan})}/>;
  else if(tab==="Shot Tracker") page=<>
   <h2>Shot Tracker</h2>
   <Card title="Record a shot"><form onSubmit={addShot}>
@@ -171,7 +171,9 @@ function App() {
  </>;
 
  else if(tab==="Practice") page=<>
-  <h2>Practice Centre</h2><Card title="Suggested session"><p>10 minutes — putting start line.</p><p>15 minutes — wedge distance control.</p><p>15 minutes — iron contact.</p><p>10 minutes — driver tempo.</p></Card><Card title="Your goal"><p>{data.goal}</p><Button onClick={()=>setTab("Profile")}>Change goal</Button></Card>
+  <h2>Practice Centre</h2>
+  {data.swingPractice?.drills?.length?<><Card title="Your latest Swing Studio practice plan"><p className="muted">Updated after your latest successful {data.swingPractice.source} submission · {data.swingPractice.club||"Swing"}{data.swingPractice.view?" · "+data.swingPractice.view:""}</p>{data.swingPractice.drills.map((drill,i)=><div className="list-row" key={i} style={{display:"block"}}><strong>{i+1}. {drill.title}</strong>{drill.observation&&<p>{drill.observation}</p>}<p><strong>Practice this:</strong> {drill.drill}</p></div>)}<p className="muted">Complete this session, then submit another swing in Swing Studio. Your practice priorities will update from the new results.</p></Card></>:<Card title="Your personalised practice plan"><p>Submit a swing in Swing Studio to generate drills from your own movement measurements. Compare with Rory to get additional comparison-based priorities.</p><Button onClick={()=>setTab("Swing Studio")}>Open Swing Studio</Button></Card>}
+  <Card title="Your goal"><p>{data.goal}</p><Button onClick={()=>setTab("Profile")}>Change goal</Button></Card>
  </>;
 
  else if(tab==="Profile") page=<>
