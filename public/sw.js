@@ -1,4 +1,4 @@
-const CACHE = "wongs-golf-v22";
+const CACHE = "wongs-golf-v23";
 
 self.addEventListener("install", event => {
   event.waitUntil(
