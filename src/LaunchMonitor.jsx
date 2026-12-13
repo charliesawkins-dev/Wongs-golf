@@ -1,127 +1,22 @@
-import React, { useMemo, useState } from "react";
-
-const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-
-function simulate({ speedKmh, launchDeg, spinRpm, directionDeg, temperature, altitude, windKmh }) {
-  const g = 9.80665, mass = 0.04593, radius = 0.021335, area = Math.PI * radius * radius;
-  const tempK = Number(temperature) + 273.15;
-  const pressure = 101325 * Math.exp(-Math.max(-500, Number(altitude)) / 8434.5);
-  const rho = pressure / (287.05 * tempK);
-  const speed = Number(speedKmh) / 3.6;
-  const angle = Number(launchDeg) * Math.PI / 180;
-  const side = Number(directionDeg) * Math.PI / 180;
-  let vx = speed * Math.cos(angle) * Math.cos(side);
-  let vy = speed * Math.sin(angle);
-  let vz = speed * Math.cos(angle) * Math.sin(side);
-  const wind = Number(windKmh) / 3.6;
-  const spin = Number(spinRpm) * 2 * Math.PI / 60;
-  let x = 0, y = 0, z = 0, peak = 0, t = 0;
-  const dt = 0.002;
-  while (y >= 0 && t < 15) {
-    const wx = vx - wind, wz = vz;
-    const v = Math.sqrt(wx * wx + vy * vy + wz * wz);
-    if (v < 0.1) break;
-    const drag = 0.5 * rho * 0.25 * area * v * v / mass;
-    const spinFactor = radius * spin / Math.max(v, 1);
-    const cl = clamp(0.22 * spinFactor, -0.12, 0.32);
-    const lift = 0.5 * rho * area * v * v * cl / mass;
-    const ax = -drag * wx / v + lift * (-vy / v);
-    const ay = -g - drag * vy / v + lift * (wx / v);
-    const az = -drag * wz / v;
-    const oldY = y;
-    vx += ax * dt; vy += ay * dt; vz += az * dt;
-    x += vx * dt; y += vy * dt; z += vz * dt;
-    if (y > peak) peak = y;
-    t += dt;
-    if (oldY > 0 && y < 0) {
-      const fraction = oldY / (oldY - y);
-      x -= vx * dt * (1 - fraction);
-      z -= vz * dt * (1 - fraction);
-      break;
-    }
-  }
-  const carry = Math.max(0, Math.hypot(x, z));
-  const rolloutFactor = clamp(0.13 - Number(spinRpm) / 50000, 0.025, 0.12);
-  const total = carry * (1 + rolloutFactor);
-  const curve = Math.atan2(z, x) * 180 / Math.PI;
-  return { carry, total, peak, time: t, curve, rho };
-}
-
-export default function LaunchMonitor({ onSaveShot }) {
-  const [club, setClub] = useState("Driver");
-  const [speed, setSpeed] = useState("240");
-  const [launch, setLaunch] = useState("13");
-  const [spin, setSpin] = useState("2600");
-  const [direction, setDirection] = useState("0");
-  const [temperature, setTemperature] = useState("20");
-  const [altitude, setAltitude] = useState("50");
-  const [wind, setWind] = useState("0");
-  const [unit, setUnit] = useState("kmh");
-  const [saved, setSaved] = useState(false);
-  const [flightReplay, setFlightReplay] = useState(0);
-  const speedKmh = unit === "mph" ? Number(speed) * 1.60934 : Number(speed);
-  const result = useMemo(() => simulate({ speedKmh, launchDeg: launch, spinRpm: spin, directionDeg: direction, temperature, altitude, windKmh: wind }), [speedKmh, launch, spin, direction, temperature, altitude, wind]);
-  const valid = speedKmh > 20 && speedKmh < 400 && Number(launch) >= 0 && Number(launch) <= 60 && Number(spin) >= 0 && Number(spin) <= 12000;
-  const fmt = n => Math.round(n * 10) / 10;
-  const set = (setter) => e => { setter(e.target.value); setSaved(false); };
-  const Field = ({ label, value, onChange, suffix, min, max, step = "1" }) => <label className="field">{label}<div style={{display:"flex",alignItems:"center",gap:8}}><input style={{flex:1,minWidth:0}} type="number" value={value} onChange={onChange} min={min} max={max} step={step}/><span className="muted">{suffix}</span></div></label>;
-  return <div>
-    <div className="welcome"><div><span className="eyebrow">WONG’S GOLF PERFORMANCE LAB</span><h2>Net Launch Monitor</h2><p>Turn your measured launch numbers into a virtual ball flight.</p></div><div className="golf-ball">◉</div></div>
-    <section className="card">
-      <h3>Shot measurements</h3>
-      <p className="muted">Enter ball speed, launch angle and spin from a launch monitor or slow-motion measurement. These are the inputs that determine the flight estimate.</p>
-      <label className="field">Club<select value={club} onChange={e=>setClub(e.target.value)}>{["Driver","3 Wood","5 Wood","Hybrid","4 Iron","5 Iron","6 Iron","7 Iron","8 Iron","9 Iron","Pitching Wedge","Gap Wedge","Sand Wedge","Lob Wedge"].map(c=><option key={c}>{c}</option>)}</select></label>
-      <div className="two">
-        <Field label="Ball speed" value={speed} onChange={set(setSpeed)} suffix={unit==="mph"?"mph":"km/h"} min="20" max="250"/>
-        <label className="field">Speed unit<select value={unit} onChange={e=>{setUnit(e.target.value);setSaved(false);}}><option value="kmh">km/h</option><option value="mph">mph</option></select></label>
-      </div>
-      <div className="two">
-        <Field label="Launch angle" value={launch} onChange={set(setLaunch)} suffix="°" min="0" max="60" step="0.1"/>
-        <Field label="Backspin" value={spin} onChange={set(setSpin)} suffix="rpm" min="0" max="12000" step="50"/>
-      </div>
-      <Field label="Start direction (right is +)" value={direction} onChange={set(setDirection)} suffix="°" min="-30" max="30" step="0.1"/>
-    </section>
-    <section className="card">
-      <h3>Conditions</h3>
-      <div className="two">
-        <Field label="Temperature" value={temperature} onChange={set(setTemperature)} suffix="°C" min="-10" max="50"/>
-        <Field label="Altitude" value={altitude} onChange={set(setAltitude)} suffix="metres" min="-100" max="5000"/>
-      </div>
-      <Field label="Headwind (negative for tailwind)" value={wind} onChange={set(setWind)} suffix="km/h" min="-80" max="80"/>
-    </section>
-    {valid ? <section className="card">
-      <h3>Estimated ball flight</h3>
-      <div className="stats-grid">
-        <div className="stat"><span>Carry distance</span><strong>{fmt(result.carry)}m</strong></div>
-        <div className="stat"><span>Total distance</span><strong>{fmt(result.total)}m</strong></div>
-        <div className="stat"><span>Peak height</span><strong>{fmt(result.peak)}m</strong></div>
-        <div className="stat"><span>Flight time</span><strong>{fmt(result.time)}s</strong></div>
-      </div>
-      <div style={{marginTop:18,padding:16,borderRadius:12,background:"var(--panel, #f3f5f2)"}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><strong>Flight shape</strong><span className="muted">{result.curve>0.5?"Right":result.curve< -0.5?"Left":"Straight"} · {fmt(Math.abs(result.curve))}°</span></div>
-        <svg viewBox="0 0 600 210" role="img" aria-label="Animated estimated golf ball flight from the hitting net to the landing point" style={{width:"100%",height:"auto",marginTop:8,overflow:"visible"}}>
-          <defs><linearGradient id="flightTrail" x1="0" x2="1"><stop offset="0%" stopColor="#70c994"/><stop offset="100%" stopColor="#16834a"/></linearGradient><filter id="ballGlow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-          <path d="M20 166 H580" stroke="currentColor" opacity=".28" strokeWidth="2" fill="none"/>
-          <path d="M20 166 Q300 12 570 166" stroke="url(#flightTrail)" opacity=".25" strokeWidth="2" strokeDasharray="5 7" fill="none"/>
-          <path d={`M20 166 Q${Math.max(100, 300 + result.peak*2)} ${Math.max(8, 160-result.peak*3.1)} 570 166`} stroke="url(#flightTrail)" strokeWidth="4" strokeLinecap="round" fill="none"/>
-          <circle cx="20" cy="166" r="7" fill="#16834a"/><circle cx="570" cy="166" r="8" fill="#16834a" opacity=".22"/><circle cx="570" cy="166" r="4" fill="#16834a"/>
-          <circle key={flightReplay} r="8" fill="#fff" stroke="#16834a" strokeWidth="3" filter="url(#ballGlow)"><animateMotion key={flightReplay} path={`M20 166 Q${Math.max(100, 300 + result.peak*2)} ${Math.max(8, 160-result.peak*3.1)} 570 166`} dur="4s" begin="0s" fill="freeze" keyTimes="0;1" calcMode="paced"/></circle>
-          <text x="20" y="190" fontSize="11" fill="currentColor">NET / HIT</text><text x="570" y="190" textAnchor="end" fontSize="11" fill="currentColor">EST. LANDING</text>
-        </svg>
-        <button className="btn" type="button" style={{marginTop:8}} onClick={()=>setFlightReplay(n=>n+1)}>▶ Replay ball flight</button>
-      </div>
-      <p className="muted">Physics-based estimate, not a measured flight. The model approximates drag, lift, air density and rollout. Real ball, club, turf and weather behaviour can differ.</p>
-      <button className="btn" onClick={()=>{onSaveShot?.({club,carry:Math.round(result.carry),distance:Math.round(result.total),shape:result.curve>1?"Fade":result.curve< -1?"Draw":"Straight",speed:Math.round(speedKmh),spin:Number(spin),date:new Date().toISOString()});setSaved(true);}}>{saved?"Shot saved ✓":"Save this shot to Shot Tracker"}</button>
-    </section> : <section className="card"><p>Check the values. Ball speed should be between 20 and 400 km/h, launch between 0° and 60°, and spin between 0 and 12,000 rpm.</p></section>}
-    <section className="card">
-      <h3>How to use it with a hitting net</h3>
-      <ol className="muted" style={{paddingLeft:20,lineHeight:1.7}}>
-        <li>Record the ball at 120 or 240 fps from side-on, with bright lighting and the ball visible just after impact.</li>
-        <li>Use a launch monitor or a calibrated high-speed camera setup to obtain ball speed and launch angle.</li>
-        <li>Enter measured backspin here. A marked ball and high-frame-rate close-up are needed to estimate spin reliably.</li>
-        <li>Keep the same camera position and setup between sessions to compare shots consistently.</li>
-      </ol>
-      <p className="muted">A phone recording of the ball hitting a net cannot reveal the full flight, exact carry, or spin on its own. This page does not claim to measure those values automatically yet.</p>
-    </section>
-  </div>;
+import React,{useEffect,useMemo,useRef,useState} from "react";
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+function flight(speed,angle,spin){const g=9.80665,dt=.002,m=.04593,r=.021335,A=Math.PI*r*r,rho=1.2;let vx=speed*Math.cos(angle*Math.PI/180),vy=speed*Math.sin(angle*Math.PI/180),x=0,y=0,peak=0,t=0;const w=spin*2*Math.PI/60;while(y>=0&&t<15){const v=Math.hypot(vx,vy);if(v<.1)break;const drag=.5*rho*.25*A*v*v/m,cl=clamp(.22*r*w/Math.max(v,1),-.12,.32),lift=.5*rho*A*v*v*cl/m,ax=-drag*vx/v-lift*vy/v,ay=-g-drag*vy/v+lift*vx/v,old=y;vx+=ax*dt;vy+=ay*dt;x+=vx*dt;y+=vy*dt;peak=Math.max(peak,y);t+=dt;if(old>0&&y<0){x-=vx*dt*(1-old/(old-y));break;}}return{carry:x,total:x*1.07,peak,time:t};}
+export default function LaunchMonitor({onSaveShot}){
+ const videoRef=useRef(null),canvasRef=useRef(null);const [url,setUrl]=useState(""),[file,setFile]=useState(null),[mode,setMode]=useState("scale"),[scale,setScale]=useState([]),[ball,setBall]=useState(null),[start,setStart]=useState(0),[fps,setFps]=useState(120),[spin,setSpin]=useState("2500"),[track,setTrack]=useState([]),[status,setStatus]=useState(""),[error,setError]=useState(""),[saved,setSaved]=useState(false);
+ useEffect(()=>()=>{if(url)URL.revokeObjectURL(url)},[url]);
+ const draw=()=>{const v=videoRef.current,c=canvasRef.current;if(v&&c&&v.videoWidth){c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d",{willReadFrequently:true}).drawImage(v,0,0,c.width,c.height);}};
+ const load=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(url)URL.revokeObjectURL(url);setFile(f);setUrl(URL.createObjectURL(f));setScale([]);setBall(null);setTrack([]);setError("");setStatus("Video loaded. Pause on a clear frame to calibrate.");};
+ const scalePx=scale.length===2?Math.hypot(scale[1].x-scale[0].x,scale[1].y-scale[0].y):0;
+ const mark=e=>{const c=canvasRef.current,r=c.getBoundingClientRect(),p={x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height};if(mode==="scale")setScale(old=>old.length===2?[p]:[...old,p]);else{setBall(p);setStart(videoRef.current.currentTime);}};
+ const seek=async t=>{const v=videoRef.current;v.pause();v.currentTime=t;await new Promise(resolve=>{const done=()=>resolve();v.addEventListener("seeked",done,{once:true});setTimeout(resolve,500)});draw();};
+ const analyse=async()=>{const v=videoRef.current,c=canvasRef.current;if(!ball||scalePx<10){setError("Mark two ends exactly 1 metre apart, then mark the ball centre.");return;}setError("");setTrack([]);setStatus("Tracking ball across high-speed frames…");const ctx=c.getContext("2d",{willReadFrequently:true}),step=1/fps,count=Math.min(36,Math.floor((v.duration-start-.01)*fps)),pts=[{...ball,t:0}];let prev=ball,dx=0,dy=0;try{for(let i=1;i<=count;i++){await seek(start+i*step);const rad=Math.max(32,Math.min(100,scalePx*.09)),cx=clamp(Math.round(prev.x+dx),0,c.width-1),cy=clamp(Math.round(prev.y+dy),0,c.height-1),x0=clamp(cx-rad,0,c.width-1),y0=clamp(cy-rad,0,c.height-1),w=Math.min(rad*2,c.width-x0),h=Math.min(rad*2,c.height-y0),d=ctx.getImageData(x0,y0,w,h).data;let best=-1,bx=0,by=0;for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){const k=(y*w+x)*4,R=d[k],G=d[k+1],B=d[k+2],bright=(R+G+B)/3,sat=Math.max(R,G,B)-Math.min(R,G,B),px=x0+x,py=y0+y,dist=(px-cx)**2+(py-cy)**2,score=bright-dist*.02;if(bright>205&&sat<70&&dist<rad*rad&&score>best){best=score;bx=px;by=py;}}if(best>=0){dx=bx-prev.x;dy=by-prev.y;prev={x:bx,y:by};pts.push({x:bx,y:by,t:i*step});}}setTrack(pts);setStatus(pts.length>=5?"Ball positions detected. Results are below.":"Not enough clear frames detected. Try brighter lighting or a clearer clip.");if(pts.length<5)setError("Tracking needs at least five clear ball positions. Try adjusting the video frame and ball mark.");}catch(e){setError("Video could not be analysed. Try exporting as MP4 (H.264).");}};
+ const measured=useMemo(()=>{if(track.length<5||!scalePx)return null;const n=track.length,mt=track.reduce((s,p)=>s+p.t,0)/n,mx=track.reduce((s,p)=>s+p.x,0)/n,my=track.reduce((s,p)=>s+p.y,0)/n;let den=0,a=0,b=0;track.forEach(p=>{den+=(p.t-mt)**2;a+=(p.t-mt)*(p.x-mx);b+=(p.t-mt)*(p.y-my)});const vx=a/den/scalePx,vy=-b/den/scalePx,speed=Math.hypot(vx,vy);return{speed:speed*3.6,angle:Math.atan2(vy,vx)*180/Math.PI};},[track,scalePx]);
+ const result=measured?flight(measured.speed/3.6,measured.angle,Number(spin)||2500):null,fmt=n=>Number.isFinite(n)?(Math.round(n*10)/10).toFixed(1):"—";
+ return <div>
+ <div className="welcome"><div><span className="eyebrow">WONG’S GOLF PERFORMANCE LAB</span><h2>Video Net Launch Monitor</h2><p>Estimate launch conditions from your high-speed side-on video.</p></div><div className="golf-ball">◉</div></div>
+ <section className="card"><h3>1. Upload your video</h3><p className="muted">Use 4K 120fps, a fixed side-on camera, bright lighting and a visible 1-metre reference beside the ball path. MP4 (H.264) recommended.</p><input className="field" type="file" accept="video/*,.mov,.mp4" onChange={load}/>{file&&<p className="muted">{file.name} · {videoRef.current?.videoWidth||"—"} × {videoRef.current?.videoHeight||"—"}</p>}{url&&<><video ref={videoRef} src={url} controls playsInline onLoadedMetadata={draw} onSeeked={draw} style={{display:"block",maxHeight:300,marginBottom:10}}/><div className="two"><label className="field">Frame sampling<select value={fps} onChange={e=>setFps(Number(e.target.value))}><option value="120">120 fps</option><option value="240">240 fps</option><option value="60">60 fps</option></select></label><label className="field">Backspin assumption (rpm)<input type="number" value={spin} min="0" max="12000" onChange={e=>setSpin(e.target.value)}/></label></div></>}</section>
+ {url&&<section className="card"><h3>2. Calibrate the video</h3><p className="muted">Pause on a sharp frame. Select “Mark 1m reference” and click both ends of an object exactly 1.00 metre long, positioned in the same depth plane as the ball. Then select “Mark ball” and click the ball centre on the frame just before it launches.</p><div className="two"><button className="btn" onClick={()=>setMode("scale")}>Mark 1m reference ({scale.length}/2)</button><button className="btn" onClick={()=>setMode("ball")}>Mark ball {ball?"✓":""}</button></div><p className="muted">Current tool: {mode==="scale"?"click the two ends of the metre marker":"click the ball centre"}</p><canvas ref={canvasRef} onClick={mark} style={{display:"block;width:100%;height:auto;border-radius:10px;background:"#050805",cursor:"crosshair"}}/><p className="muted">{scalePx?("Calibration: "+Math.round(scalePx)+" pixels/metre"):"Set the 1-metre reference."} {ball?"Ball centre marked.":""}</p><button className="btn" disabled={!ball||scale.length!==2} onClick={analyse}>Analyse launch</button><button className="btn" onClick={()=>{setScale([]);setBall(null);setTrack([]);setError("");}}>Clear marks</button>{status&&<p className="muted">{status}</p>}{error&&<p style={{color:"#ffb5a9"}}>{error}</p>}</section>}
+ {result&&<section className="card"><h3>3. Estimated shot</h3><div className="stats-grid"><div className="stat"><span>Ball speed</span><strong>{fmt(measured.speed)}<small> km/h</small></strong></div><div className="stat"><span>Launch angle</span><strong>{fmt(measured.angle)}°</strong></div><div className="stat"><span>Predicted carry</span><strong>{fmt(result.carry)}m</strong></div><div className="stat"><span>Predicted total</span><strong>{fmt(result.total)}m</strong></div><div className="stat"><span>Maximum height</span><strong>{fmt(result.peak)}m</strong></div><div className="stat"><span>Flight time</span><strong>{fmt(result.time)}s</strong></div></div><p className="muted">Tracked {track.length} positions across {fmt(track.at(-1).t*1000)} ms. Ball speed and launch angle are estimated from the early trajectory. Carry, height and flight time are physics-model predictions, not observed values.</p><p className="muted">Backspin is an input assumption, not measured from this side view. Sidespin and left/right direction cannot be reliably calculated from one side-on camera.</p><button className="btn" onClick={()=>{onSaveShot?.({club:"Video measured",carry:Math.round(result.carry),distance:Math.round(result.total),shape:"Estimated",speed:Math.round(measured.speed),spin:Number(spin)||0,date:new Date().toISOString()});setSaved(true);}}>{saved?"Shot saved ✓":"Save to Shot Tracker"}</button></section>}
+ <section className="card"><h3>Get the best recording</h3><ul className="muted" style={{paddingLeft:20,lineHeight:1.8}}><li>Use a tripod; do not pan, zoom or move the camera.</li><li>Keep the metre marker beside the ball path and in the same depth plane.</li><li>Use bright, even lighting to freeze the ball and avoid motion blur.</li><li>Record the ball from just before impact through at least 0.3 seconds after launch.</li><li>Ensure the ball contrasts with the net and background.</li></ul><p className="muted">The clip is processed locally in your browser. Automatic tracking is experimental and can fail if the ball is blurred, hidden or blends into the background. A net prevents seeing the complete flight, so the app predicts the remainder. A single side view cannot accurately measure spin.</p></section>
+ </div>;
 }
