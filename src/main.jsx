@@ -32,11 +32,13 @@ function App() {
  const avg = (arr,key)=>arr.length?Math.round(arr.reduce((n,x)=>n+Number(x[key]||0),0)/arr.length):0;
  const longest = data.shots.length?Math.max(...data.shots.map(s=>Number(s.distance))):0;
 
+ function askAboutPage(topic){setAiInput(topic);setTab("AI Caddie");}
+
  async function askCaddie(e){
   e.preventDefault();
   const question=aiInput.trim();
   if(!question||aiLoading)return;
-  const next=[...aiMessages,{role:"user",content:question}];
+  const next=[...aiMessages,{role:"user",content:question+"\n\nGolfer context: "+JSON.stringify({name:data.name,goal:data.goal,shots:data.shots.slice(-30),rounds:data.rounds.slice(-10),putts:data.putts.slice(-30)})}];
   setAiMessages(next);setAiInput("");setAiLoading(true);
   if(!AI_API_URL){setAiMessages([...next,{role:"assistant",content:"I’m ready to help! The AI connection still needs to be switched on. The website code is in place, but the secure AI service must be deployed and its URL added as VITE_AI_API_URL. Your API key should only be stored as a server secret, never in this website."}]);setAiLoading(false);return;}
   try{
@@ -185,7 +187,7 @@ function App() {
   <header className="topbar"><div className="logo-mark">WG</div><div className="brand"><strong>WONGS <span>GOLF</span></strong><small>PERSONAL PERFORMANCE CLUB</small></div></header>
   <div className="layout">
    <aside className="sidebar"><span className="side-label">YOUR GOLF CENTRE</span>{nav.map(([name,Icon])=><button key={name} className={tab===name?"nav-item selected":"nav-item"} onClick={()=>setTab(name)}><Icon size={18}/>{name}</button>)}</aside>
-   <main className="content">{page}</main>
+   <main className="content">{tab!=="AI Caddie"&&tab!=="Simulator"&&<div className="card ai-global"><div><h3><Sparkles size={17}/> Wong’s AI coach</h3><p>Get advice based on your saved golf data and the section you are viewing.</p></div><button className="btn" onClick={()=>askAboutPage("I am on the "+tab+" section. Help me use this feature to improve my golf. My profile and saved performance data: "+JSON.stringify({goal:data.goal,shots:data.shots.slice(-30),rounds:data.rounds.slice(-10),putts:data.putts.slice(-30),gps,weather}))}>Ask AI about this</button></div>}{page}</main>
   </div>
   {message&&<div className="toast">{message}</div>}
   <nav className="mobile-nav">{nav.filter(([name])=>["Dashboard","AI Caddie","Simulator","Swing Coach","Shot Tracker","Golf GPS"].includes(name)).map(([name,Icon])=><button key={name} className={tab===name?"mobile-selected":""} onClick={()=>setTab(name)}><Icon size={19}/><span>{name==="Dashboard"?"Home":name==="AI Caddie"?"AI":name==="Simulator"?"Sim":name==="Swing Coach"?"Swing":name==="Shot Tracker"?"Shots":"GPS"}</span></button>)}</nav>
