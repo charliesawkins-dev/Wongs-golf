@@ -97,7 +97,9 @@ export default function SwingCompare({onReport}){
    // Reuse one IMAGE-mode graph for both clips to avoid resetting MediaPipe's
    // internal graph timestamp between separate landmarker instances.
    const you=await scan(mv,model,hand==="Left-handed",p=>setProgress("Analysing your swing… "+p+"%"));
-   const nextReport={pro,you};\n    setReport(nextReport);\n    onReport?.({ ...nextReport, practicePlan:coachingPlan(nextReport) });
+   const nextReport={pro,you};;
+    setReport(nextReport);
+    onReport?.({ ...nextReport, practicePlan:coachingPlan(nextReport) });
   }catch(e){setError(e?.message||"Comparison failed. Please try another video.");}
   finally{model?.close();setBusy(false);setProgress("");}
  }
