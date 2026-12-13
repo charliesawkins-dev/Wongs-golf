@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Activity, ChartNoAxesCombined, CloudSun, Download, Flag, Gauge, Home, MapPin, Settings, Target, Trophy, Video, CircleDot } from "lucide-react";
+import { Activity, ChartNoAxesCombined, CloudSun, Download, Flag, Gauge, Home, MapPin, Settings, Target, Trophy, Video, CircleDot, MessageCircle } from "lucide-react";
 import "./style.css";
 
 const CLUBS = ["Driver","3 Wood","5 Wood","Hybrid","4 Iron","5 Iron","6 Iron","7 Iron","8 Iron","9 Iron","Pitching Wedge","Gap Wedge","Sand Wedge","Lob Wedge","Putter"];
@@ -18,6 +18,10 @@ function App() {
  const [weather,setWeather] = useState(null);
  const [video,setVideo] = useState("");
  const [message,setMessage] = useState("");
+ const [aiMessages,setAiMessages] = useState([{role:"assistant",content:"Hi! I’m Wong’s AI Caddie. Ask me about your swing, clubs, putting, golf rules or course strategy."}]);
+ const [aiInput,setAiInput] = useState("");
+ const [aiLoading,setAiLoading] = useState(false);
+ const AI_API_URL = import.meta.env.VITE_AI_API_URL;
 
  useEffect(()=>{localStorage.setItem("wongs-golf-data",JSON.stringify(data));},[data]);
  useEffect(()=>{if("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorker.register("./sw.js").catch(()=>{});},[]);
@@ -26,6 +30,22 @@ function App() {
  const notify = text => {setMessage(text);setTimeout(()=>setMessage(""),3000);};
  const avg = (arr,key)=>arr.length?Math.round(arr.reduce((n,x)=>n+Number(x[key]||0),0)/arr.length):0;
  const longest = data.shots.length?Math.max(...data.shots.map(s=>Number(s.distance))):0;
+
+ async function askCaddie(e){
+  e.preventDefault();
+  const question=aiInput.trim();
+  if(!question||aiLoading)return;
+  const next=[...aiMessages,{role:"user",content:question}];
+  setAiMessages(next);setAiInput("");setAiLoading(true);
+  if(!AI_API_URL){setAiMessages([...next,{role:"assistant",content:"I’m ready to help! The AI connection still needs to be switched on. The website code is in place, but the secure AI service must be deployed and its URL added as VITE_AI_API_URL. Your API key should only be stored as a server secret, never in this website."}]);setAiLoading(false);return;}
+  try{
+   const response=await fetch(AI_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:next.slice(-12)})});
+   const result=await response.json();
+   if(!response.ok)throw new Error(result.error||"The AI service could not respond.");
+   setAiMessages([...next,{role:"assistant",content:result.reply||"Sorry, I couldn’t form a reply. Try asking another way."}]);
+  }catch(error){setAiMessages([...next,{role:"assistant",content:`I couldn’t reach the AI service: ${error.message}`}]);}
+  finally{setAiLoading(false);}
+ }
 
  function addShot(e){
   e.preventDefault();
@@ -62,14 +82,24 @@ function App() {
   const a=document.createElement("a");a.href=url;a.download="wongs-golf-backup.json";a.click();URL.revokeObjectURL(url);
  }
 
- const nav=[["Dashboard",Home],["Swing Coach",Video],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
+ const nav=[["Dashboard",Home],["AI Caddie",MessageCircle],["Swing Coach",Video],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
  const Card=({title,children})=><section className="card"><h3>{title}</h3>{children}</section>;
  const Field=({label,children})=><label className="field">{label}{children}</label>;
  const Button=({children,...props})=><button className="btn" {...props}>{children}</button>;
 
  let page;
 
- if(tab==="Dashboard") page=<>
+ if(tab==="AI Caddie") page=<>
+  <h2>Wong’s AI Caddie</h2><p>Your golf companion for practice, strategy and improvement.</p>
+  <Card title="Ask your golf question">
+   <div className="ai-chat" aria-live="polite">{aiMessages.map((m,i)=><div key={i} className={`ai-message ${m.role==="user"?"ai-user":"ai-assistant"}`}><span>{m.role==="user"?"YOU":"WONG’S AI CADDIE"}</span><p>{m.content}</p></div>)}{aiLoading&&<div className="ai-message ai-assistant"><span>WONG’S AI CADDIE</span><p>Thinking…</p></div>}</div>
+   <form className="ai-form" onSubmit={askCaddie}><textarea value={aiInput} onChange={e=>setAiInput(e.target.value)} placeholder="e.g. How can I stop slicing my driver?" rows="3" maxLength="2000"/><Button type="submit" disabled={aiLoading||!aiInput.trim()}><MessageCircle size={17}/> {aiLoading?"Thinking…":"Ask Wong’s AI"}</Button></form>
+   {!AI_API_URL&&<p className="muted">AI setup required: deploy the secure service and configure VITE_AI_API_URL. Never paste an API key into this page.</p>}
+  </Card>
+  <Card title="What can I help with?"><div className="quick-grid">{["Fix my slice","Improve my putting","Choose the right club","Explain golf rules"].map(q=><button className="quick" key={q} onClick={()=>setAiInput(q)}><MessageCircle size={20}/><span>{q}</span></button>)}</div></Card>
+ </>;
+
+ else if(tab==="Dashboard") page=<>
   <div className="welcome"><div><span className="eyebrow">YOUR PERFORMANCE CENTRE</span><h2>Welcome back, {data.name}</h2><p>Small improvements. Better golf.</p></div><div className="golf-ball">⛳</div></div>
   <div className="stats-grid">
    <div className="stat"><span>Shots recorded</span><strong>{data.shots.length}</strong></div>
@@ -135,7 +165,7 @@ function App() {
 
  else if(tab==="Statistics") page=<>
   <h2>Performance Analytics</h2>
-  <div className="stats-grid"><div className="stat"><span>Average distance</span><strong>{avgDistance}m</strong></div><div className="stat"><span>Longest shot</span><strong>{longest}m</strong></div><div className="stat"><span>Average score</span><strong>{avg(data.rounds,"score")}</strong></div><div className="stat"><span>Rounds played</span><strong>{data.rounds.length}</strong></div></div>
+  <div className="stats-grid"><div className="stat"><span>Average distance</span><strong>{avg(data.shots,"distance")}m</strong></div><div className="stat"><span>Longest shot</span><strong>{longest}m</strong></div><div className="stat"><span>Average score</span><strong>{avg(data.rounds,"score")}</strong></div><div className="stat"><span>Rounds played</span><strong>{data.rounds.length}</strong></div></div>
   <Card title="Club performance">{CLUBS.map(c=>{const shots=data.shots.filter(s=>s.club===c);return shots.length?<p key={c}>{c}: {avg(shots,"carry")}m average carry</p>:null;})}</Card>
   <Card title="Export data"><Button onClick={backup}><Download size={17}/> Download backup</Button></Card>
  </>;
