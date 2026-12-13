@@ -18,7 +18,7 @@ const LANDMARKS = { nose:0, leftShoulder:11, rightShoulder:12, leftElbow:13, rig
 
 function measure(landmarks) {
   const L=Object.fromEntries(Object.entries(LANDMARKS).map(([k,i])=>[k,landmarks[i]]));
-  const required=Object.values(L).every(p=>p && (p.visibility ?? 1) > 0.35);
+  const required=[L.nose,L.leftShoulder,L.rightShoulder,L.leftWrist,L.rightWrist,L.leftHip,L.rightHip,L.leftKnee,L.rightKnee,L.leftAnkle,L.rightAnkle].every(p=>p && (p.visibility ?? 1) > 0.35);
   if(!required) return null;
   const shoulders=midpoint(L.leftShoulder,L.rightShoulder);
   const hips=midpoint(L.leftHip,L.rightHip);
@@ -115,6 +115,11 @@ export default function SwingCoach() {
       const addressKnee=average(first.map(s=>s.kneeFlex));
       const topWristY=Math.min(...backswing.map(s=>s.wristY));
       const finishWristY=average(finish.map(s=>s.wristY));
+      const spineChange=Math.max(...values("spineLean"))-Math.min(...values("spineLean"));
+      const kneeChange=Math.max(...values("kneeFlex"))-Math.min(...values("kneeFlex"));
+      const shoulderTurnProxy=Math.max(...values("shoulderTilt"))-Math.min(...values("shoulderTilt"));
+      const hipTurnProxy=Math.max(...values("hipTilt"))-Math.min(...values("hipTilt"));
+      const shoulderHipGap=Math.max(...values("shoulderHipSeparation"));
       const confidence=average(values("visibility"));
       const findings=[];
       if(addressSpine!==null)findings.push({name:"Address spine inclination",value:round(addressSpine)+"°",note:addressSpine<15?"Relatively upright setup in this camera view.":addressSpine>45?"Large forward inclination; check camera angle and setup comfort.":"Moderate forward inclination at address."});
@@ -122,14 +127,21 @@ export default function SwingCoach() {
       findings.push({name:"Head horizontal movement",value:round(headRange*100)+"% of frame width",note:"Range across detected frames; camera movement and perspective affect this measurement."});
       findings.push({name:"Pelvis horizontal movement",value:round(hipRange*100)+"% of frame width",note:"A 2D sway indicator, not a true centre-of-pressure or weight-shift measurement."});
       findings.push({name:"Wrist vertical travel",value:round(wristRange*100)+"% of frame height",note:"Tracks the midpoint between both wrists where visible."});
+      findings.push({name:"Shoulder-line rotation proxy",value:round(shoulderTurnProxy)+"°",note:"2D change in shoulder line; not true 3D shoulder turn."});
+      findings.push({name:"Hip-line rotation proxy",value:round(hipTurnProxy)+"°",note:"2D change in hip line; perspective affects this estimate."});
+      findings.push({name:"Shoulder/hip line difference",value:round(shoulderHipGap)+"°",note:"2D separation proxy, not a 3D X-factor measurement."});
+      findings.push({name:"Spine-angle change",value:round(spineChange)+"°",note:"Change in measured forward inclination through the swing."});
+      findings.push({name:"Knee-flex change",value:round(kneeChange)+"°",note:"Change in average visible knee bend through the swing."});
       findings.push({name:"Peak wrist movement rate",value:round(maxWristSpeed*100)+"% frame-height/width per second",note:"Image-space movement only; not clubhead speed."});
       const advice=[];
       if(headRange>0.12)advice.push("Your head position moves noticeably across the clip. Review the video to see whether this is a controlled turn or excessive sway.");
       else advice.push("Head movement is relatively contained in this camera view. Avoid forcing your head to stay completely still.");
-      if(hipRange>0.16)advice.push("Your pelvis shifts laterally during the swing. Check that the shift is balanced and not a loss of posture.");
+      if(hipRange>0.16)advice.push("Your pelvis midpoint travels laterally by "+round(hipRange*100)+"% of the frame. Check that this is balanced rather than sliding away from the target.");
+      else advice.push("Your pelvis midpoint has a compact lateral range in this view. Compare this measurement in your next recording.");
       if(addressKnee!==null&&addressKnee<8)advice.push("Your setup shows limited knee flex. Try a small, comfortable athletic bend and re-film to compare.");
       if(addressSpine!==null&&addressSpine>45)advice.push("Your setup shows a pronounced forward inclination in this view. Check camera placement and compare with a comfortable neutral posture.");
-      advice.push("Compare the wrist-height trace with the video: it helps locate the broad backswing and downswing sequence, but cannot establish club delivery or impact mechanics.");
+      if(spineChange>18)advice.push("Your spine inclination changes by "+round(spineChange)+"° through the clip. Review posture around transition and impact.");
+      advice.push("Shoulder and hip rotation figures are 2D camera proxies. One view cannot measure true 3D rotation, pressure shift, club path or impact quality.");
       const phases={address:round(first[0]?.time??0),top:round(backswing.reduce((best,s)=>s.wristY<best.wristY?s:best,backswing[0]).time),finish:round(finish[0]?.time??duration)};
       setReport({samples:samples.length,duration:round(duration*10)/10,confidence:round(confidence*100)+"%",findings,advice,phases,view,handedness,swingType});
       setProgress("Analysis complete");
@@ -160,7 +172,7 @@ export default function SwingCoach() {
     {report&&<div className="card" aria-live="polite">
       <h3><CheckCircle2 size={18}/> Your swing report</h3>
       <div className="stats-grid"><div className="stat"><span>Frames tracked</span><strong>{report.samples}</strong></div><div className="stat"><span>Video duration</span><strong>{report.duration}s</strong></div><div className="stat"><span>Pose visibility</span><strong>{report.confidence}</strong></div><div className="stat"><span>Top position</span><strong>{report.phases.top}s</strong></div></div>
-      <h3>Measured movement</h3>
+      <h3>Your measured swing profile</h3><p className="muted">These measurements describe this recording and establish a personal baseline. Keep the same camera position to compare future swings.</p>
       {report.findings.map(x=><div className="list-row" key={x.name}><div><strong>{x.name}</strong><div className="muted">{x.note}</div></div><strong>{x.value}</strong></div>)}
       <h3 style={{marginTop:18}}>Coaching checkpoints</h3>
       {report.advice.map((x,i)=><p key={i}>{i+1}. {x}</p>)}
