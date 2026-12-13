@@ -319,3 +319,14 @@ video {
   }
   .mobile-nav button.mobile-selected { color: var(--green); }
 }
+
+
+/* Wong's AI Caddie */
+.ai-chat{display:flex;flex-direction:column;gap:12px;max-height:460px;overflow-y:auto;padding:4px 0 16px}
+.ai-message{max-width:88%;padding:12px 15px;border-radius:12px;background:var(--panel2);border:1px solid var(--border)}
+.ai-message p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-message span{font-size:9px;font-weight:800;letter-spacing:1.5px;color:var(--green)}
+.ai-user{align-self:flex-end;background:#1c3425}
+.ai-assistant{align-self:flex-start}
+.ai-form textarea{display:block;width:100%;resize:vertical;min-height:75px;padding:12px;background:#0a1710;color:#f1f5f0;border:1px solid var(--border);border-radius:9px;font:inherit}
+.ai-form .btn:disabled{opacity:.55;cursor:not-allowed}
