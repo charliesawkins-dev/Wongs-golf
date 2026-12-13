@@ -171,7 +171,7 @@ function App() {
     {name:"Address spine inclination",label:"Spine setup",target:35,good:"range",min:15,max:45,tip:"Practise a comfortable hip hinge and check that the camera is level and side-on."},
     {name:"Spine-angle change",label:"Posture stability",target:18,good:"lower",tip:"Make five slow rehearsals and review whether your posture changes abruptly through transition and impact."}
    ];
-   const swingScores=swingBenchmarks.map(m=>{const f=latestFindings.find(x=>x.name===m.name);const v=parse(f?.value);if(v===null)return {...m,value:null,score:null};let score;if(m.good==="range")score=v>=m.min&&v<=m.max?100:Math.max(0,100-Math.min(Math.abs(v-m.min),Math.abs(v-m.max))*3);else score=Math.max(0,Math.min(100,100-(v/m.target)*50));return {...m,value:v,score:Math.round(score)};}).filter(m=>m.score!==null);
+   const swingScores=swingBenchmarks.map(m=>{const f=latestFindings.find(x=>x.name===m.name);const v=parse(f?.value);if(v===null)return {...m,value:null,score:null};let score;if(m.good==="range")score=v>=m.min&&v<=m.max?100:Math.max(0,100-Math.min(Math.abs(v-m.min),Math.abs(v-m.max))*3);else score=Math.max(0,Math.min(100,100-(Math.max(0,v-m.target)/m.target)*50));return {...m,value:v,score:Math.round(score)};}).filter(m=>m.score!==null);
    const swingLevelScore=swingScores.length?Math.round(swingScores.reduce((n,m)=>n+m.score,0)/swingScores.length):null;
    const swingLevels=[{name:"Rookie",min:0,max:24},{name:"Beginner",min:25,max:44},{name:"Intermediate",min:45,max:64},{name:"Advanced",min:65,max:84},{name:"Pro",min:85,max:100}];
    const swingLevel=swingLevelScore===null?null:swingLevels.slice().reverse().find(l=>swingLevelScore>=l.min)||swingLevels[0];
