@@ -28,6 +28,8 @@ const describeFailure = error => {
   return parts.join("; ") || Object.prototype.toString.call(error);
 };
 const average = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : null;
+const percentile = (xs,p) => { if(!xs.length)return null; const sorted=[...xs].sort((a,b)=>a-b); const index=(sorted.length-1)*p; const low=Math.floor(index),high=Math.ceil(index); return sorted[low]+(sorted[high]-sorted[low])*(index-low); };
+const robustRange = xs => xs.length ? percentile(xs,0.9)-percentile(xs,0.1) : 0;
 const LANDMARKS = { nose:0, leftShoulder:11, rightShoulder:12, leftElbow:13, rightElbow:14, leftWrist:15, rightWrist:16, leftHip:23, rightHip:24, leftKnee:25, rightKnee:26, leftAnkle:27, rightAnkle:28 };
 
 function measure(landmarks, handedness="Right-handed") {
@@ -234,7 +236,7 @@ export default function SwingCoach({onReport}) {
         else advice.push("Your estimated backswing-to-downswing timing is "+tempoRatio.toFixed(1)+":1. Track whether this stays consistent across several swings.");
       }
       const phases={address:round(addressTime),top:round(topTime),downswingPeak:round(peakTime),finish:round(finishTime),backswing:round(backswingTime),downswing:round(downswingTime),tempo:tempoRatio===null?null:round(tempoRatio)};
-      const nextReport={samples:samples.length,duration:round(duration*10)/10,confidence:round(confidence*100)+"%",findings,advice,priorities,phases,view,handedness,swingType};
+      const nextReport={samples:samples.length,expectedFrames,trackingQuality,visibilityQuality,duration:round(duration*10)/10,confidence:round(confidence*100)+"%",findings,advice,priorities,phases,view,handedness,swingType};
       setReport(nextReport);
       onReport?.(nextReport);
       setProgress("Analysis complete");
@@ -270,8 +272,8 @@ export default function SwingCoach({onReport}) {
       {!busy&&progress==="Analysis complete"&&<p className="muted"><CheckCircle2 size={16}/> {progress} — processed locally in your browser.</p>}
     </div>
     {report&&<div className="card" aria-live="polite">
-      <h3><CheckCircle2 size={18}/> Your swing report</h3>
-      <div className="stats-grid"><div className="stat"><span>Frames tracked</span><strong>{report.samples}</strong></div><div className="stat"><span>Video duration</span><strong>{report.duration}s</strong></div><div className="stat"><span>Pose visibility</span><strong>{report.confidence}</strong></div><div className="stat"><span>Top position</span><strong>{report.phases.top}s</strong></div><div className="stat"><span>Backswing</span><strong>{report.phases.backswing}s</strong></div><div className="stat"><span>Downswing to wrist-speed peak</span><strong>{report.phases.downswing}s</strong></div><div className="stat"><span>Estimated tempo</span><strong>{report.phases.tempo===null?"—":report.phases.tempo+":1"}</strong></div></div>
+      <h3><CheckCircle2 size={18}/> Your swing report</h3><p className="muted">{report.trackingQuality<55?"Low tracking coverage — use this report as a rough guide and record again with your whole body visible.":report.visibilityQuality<65?"Fair tracking — some landmarks were unclear, so compare cautiously.":"Good tracking coverage. Use the same camera view and distance for your next comparison."} Measurements use robust ranges to reduce the effect of isolated tracking errors.</p>
+      <div className="stats-grid"><div className="stat"><span>Frames tracked</span><strong>{report.samples}</strong></div><div className="stat"><span>Video duration</span><strong>{report.duration}s</strong></div><div className="stat"><span>Pose visibility</span><strong>{report.confidence}</strong></div><div className="stat"><span>Tracking coverage</span><strong>{report.trackingQuality}%</strong></div><div className="stat"><span>Top position</span><strong>{report.phases.top}s</strong></div><div className="stat"><span>Backswing</span><strong>{report.phases.backswing}s</strong></div><div className="stat"><span>Downswing to wrist-speed peak</span><strong>{report.phases.downswing}s</strong></div><div className="stat"><span>Estimated tempo</span><strong>{report.phases.tempo===null?"—":report.phases.tempo+":1"}</strong></div></div>
       <h3>Your measured swing profile</h3><p className="muted">These measurements describe this recording and establish a personal baseline. Keep the same camera position to compare future swings.</p>
       {report.findings.map(x=><div className="list-row" key={x.name}><div><strong>{x.name}</strong><div className="muted">{x.note}</div></div><strong>{x.value}</strong></div>)}
       <h3 style={{marginTop:18}}>Coaching checkpoints</h3>
