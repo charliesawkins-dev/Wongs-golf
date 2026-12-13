@@ -58,6 +58,7 @@ export default function SwingCoach() {
     const url=URL.createObjectURL(file);urlRef.current=url;setVideoUrl(url);setVideoName(file.name);setReport(null);setError("");
   }
   function seek(video,time){
+    if(Math.abs(video.currentTime-time)<0.015)return Promise.resolve();
     return new Promise((resolve,reject)=>{
       const done=()=>{clean();resolve();}, fail=()=>{clean();reject(new Error("The video could not be decoded."));};
       const timer=setTimeout(()=>{clean();reject(new Error("Video decoding timed out. Try a shorter MP4 clip."));},5000);
@@ -74,11 +75,13 @@ export default function SwingCoach() {
     let landmarker;
     try{
       const vision=await FilesetResolver.forVisionTasks(WASM_URL);
-      landmarker=await PoseLandmarker.createFromOptions(vision,{
+      const options={
         baseOptions:{modelAssetPath:MODEL_URL,delegate:"GPU"},
         runningMode:"VIDEO",numPoses:1,
         minPoseDetectionConfidence:0.45,minPosePresenceConfidence:0.45,minTrackingConfidence:0.45
-      });
+      };
+      try{landmarker=await PoseLandmarker.createFromOptions(vision,options);}
+      catch{options.baseOptions.delegate="CPU";landmarker=await PoseLandmarker.createFromOptions(vision,options);}
       const duration=video.duration;
       const step=1/12;
       const samples=[];
