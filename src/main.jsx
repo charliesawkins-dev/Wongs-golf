@@ -1,8 +1,9 @@
 
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Activity, ChartNoAxesCombined, CloudSun, Download, Flag, Gauge, Home, MapPin, Settings, Target, Trophy, Video, CircleDot, MessageCircle } from "lucide-react";
+import { Activity, ChartNoAxesCombined, CloudSun, Download, Flag, Gauge, Home, MapPin, Settings, Target, Trophy, Video, CircleDot, MessageCircle, Gamepad2, Sparkles } from "lucide-react";
 import "./style.css";
+import GolfSimulator from "./GolfSimulator.jsx";
 
 const CLUBS = ["Driver","3 Wood","5 Wood","Hybrid","4 Iron","5 Iron","6 Iron","7 Iron","8 Iron","9 Iron","Pitching Wedge","Gap Wedge","Sand Wedge","Lob Wedge","Putter"];
 
@@ -82,14 +83,16 @@ function App() {
   const a=document.createElement("a");a.href=url;a.download="wongs-golf-backup.json";a.click();URL.revokeObjectURL(url);
  }
 
- const nav=[["Dashboard",Home],["AI Caddie",MessageCircle],["Swing Coach",Video],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
+ const nav=[["Dashboard",Home],["AI Caddie",MessageCircle],["Simulator",Gamepad2],["Swing Coach",Video],["Shot Tracker",Target],["Club Distances",Gauge],["Golf GPS",MapPin],["Putting",CircleDot],["Scorecards",Flag],["Statistics",ChartNoAxesCombined],["Practice",Activity],["Profile",Settings]];
  const Card=({title,children})=><section className="card"><h3>{title}</h3>{children}</section>;
  const Field=({label,children})=><label className="field">{label}{children}</label>;
  const Button=({children,...props})=><button className="btn" {...props}>{children}</button>;
 
  let page;
 
- if(tab==="AI Caddie") page=<>
+ if(tab==="Simulator") page=<><GolfSimulator shots={data.shots} aiUrl={AI_API_URL}/></>;
+
+ else if(tab==="AI Caddie") page=<>
   <h2>Wong’s AI Caddie</h2><p>Your golf companion for practice, strategy and improvement.</p>
   <Card title="Ask your golf question">
    <div className="ai-chat" aria-live="polite">{aiMessages.map((m,i)=><div key={i} className={`ai-message ${m.role==="user"?"ai-user":"ai-assistant"}`}><span>{m.role==="user"?"YOU":"WONG’S AI CADDIE"}</span><p>{m.content}</p></div>)}{aiLoading&&<div className="ai-message ai-assistant"><span>WONG’S AI CADDIE</span><p>Thinking…</p></div>}</div>
@@ -185,7 +188,7 @@ function App() {
    <main className="content">{page}</main>
   </div>
   {message&&<div className="toast">{message}</div>}
-  <nav className="mobile-nav">{nav.filter(([name])=>["Dashboard","AI Caddie","Swing Coach","Shot Tracker","Golf GPS"].includes(name)).map(([name,Icon])=><button key={name} className={tab===name?"mobile-selected":""} onClick={()=>setTab(name)}><Icon size={19}/><span>{name==="Dashboard"?"Home":name==="AI Caddie"?"AI":name==="Swing Coach"?"Swing":name==="Shot Tracker"?"Shots":"GPS"}</span></button>)}</nav>
+  <nav className="mobile-nav">{nav.filter(([name])=>["Dashboard","AI Caddie","Simulator","Swing Coach","Shot Tracker","Golf GPS"].includes(name)).map(([name,Icon])=><button key={name} className={tab===name?"mobile-selected":""} onClick={()=>setTab(name)}><Icon size={19}/><span>{name==="Dashboard"?"Home":name==="AI Caddie"?"AI":name==="Simulator"?"Sim":name==="Swing Coach"?"Swing":name==="Shot Tracker"?"Shots":"GPS"}</span></button>)}</nav>
  </div>;
 }
 
