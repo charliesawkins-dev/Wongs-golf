@@ -25,18 +25,18 @@ function poseMetrics(points, mirror=false){
 }
 function seek(video,t){return new Promise((resolve,reject)=>{if(Math.abs(video.currentTime-t)<.02&&video.readyState>=2)return resolve();const timer=setTimeout(()=>{clean();reject(Error("Video seek timed out. Try an MP4 (H.264) copy."));},7000);const done=()=>{clean();resolve();},fail=()=>{clean();reject(Error("The browser could not decode this video."));};const clean=()=>{clearTimeout(timer);video.removeEventListener("seeked",done);video.removeEventListener("error",fail);};video.addEventListener("seeked",done,{once:true});video.addEventListener("error",fail,{once:true});video.currentTime=t;});}
 function ready(v){if(v.readyState>=2&&v.videoWidth)return Promise.resolve();return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{clean();reject(Error("Video preview did not load. Try MP4 (H.264)."));},12000);const done=()=>{clean();resolve();},fail=()=>{clean();reject(Error("This video format is not supported by your browser."));},clean=()=>{clearTimeout(timer);v.removeEventListener("loadeddata",done);v.removeEventListener("error",fail);};v.addEventListener("loadeddata",done,{once:true});v.addEventListener("error",fail,{once:true});});}
-async function scan(video,model,mirror,onProgress,timestampOffset=0){
+async function scan(video,model,mirror,onProgress){
  await ready(video);
  if(!Number.isFinite(video.duration)||video.duration<=0||video.duration>45)throw Error("Use a reference clip between 1 and 45 seconds.");
  const canvas=document.createElement("canvas"),scale=Math.min(1,960/video.videoWidth);
  canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
  const ctx=canvas.getContext("2d");if(!ctx)throw Error("Could not prepare video frames.");
- const step=Math.max(.12,video.duration/100),samples=[];let ts=timestampOffset-1;
+ const step=Math.max(.12,video.duration/100),samples=[];
  for(let t=0,i=0;t<video.duration;t+=step,i++){
   onProgress(Math.round(t/video.duration*100));
   await seek(video,Math.min(t,video.duration-.04));ctx.drawImage(video,0,0,canvas.width,canvas.height);
-  ts=Math.max(ts+1,timestampOffset+Math.round(t*1000));
-  const points=model.detectForVideo(canvas,ts).landmarks?.[0];if(!points)continue;
+  // Treat each decoded sample as a still image; no VIDEO graph timestamps are used.
+  const points=model.detect(canvas).landmarks?.[0];if(!points)continue;
   const m=poseMetrics(points,mirror);if(m)samples.push(m);
  }
  if(samples.length<5)throw Error("Too few clear body frames. Use a clip with the golfer's full body visible, a steady camera and good lighting.");
@@ -70,7 +70,7 @@ export default function SwingCompare(){
   try{
    setProgress("Loading local pose model…");
    const vision=await FilesetResolver.forVisionTasks(WASM_URL);
-   const options={runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:.35,minPosePresenceConfidence:.35,minTrackingConfidence:.35};
+   const options={runningMode:"IMAGE",numPoses:1,minPoseDetectionConfidence:.35,minPosePresenceConfidence:.35,minTrackingConfidence:.35};
    const makeModel=async()=>{
     try{return await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:"GPU"}});}
     catch{return await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:"CPU"}});}
